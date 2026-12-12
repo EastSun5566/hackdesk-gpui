@@ -9,18 +9,28 @@
 //! - [`HackmdAccounts`] and [`LocalVaults`] are the account and folder lists, with the changes
 //!   the app makes to them.
 //! - `shortcut` decides which keyboard shortcuts may be saved.
+//! - [`Store`] reads and writes the file, keeps HackMD tokens encrypted, and never overwrites a
+//!   damaged file; `recovery` asks the user what to do about one at startup.
 
 mod accounts;
 pub mod catalog;
 mod json;
 mod model;
 mod parse;
+pub mod recovery;
 pub mod shortcut;
+mod store;
+mod token;
 mod vaults;
 
 pub use accounts::{Account, AccountLimitReached, HackmdAccounts};
 pub use model::*;
 pub use parse::is_safe_font_stack;
+pub use store::{
+    AccountSummaries, AccountSummary, CliConfigStatus, Problem, ProblemKind, QuickCaptureUpdate,
+    SafeSettings, Store, StoreError, Update, VaultChange,
+};
+pub use token::TokenCipher;
 pub use vaults::{LimitReached, LocalVaults, Vault, Workspace, WorkspaceChange};
 
 /// Settings that cannot be read or saved, with a message for the user.
