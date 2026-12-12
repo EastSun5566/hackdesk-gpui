@@ -55,4 +55,6 @@ Lines out of view keep the height they had when last shaped.
 - HackDesk `src/components/hackmd-live-preview/inline-preview.ts`: which syntax hides on inactive
   lines.
 
-See [FINDINGS.md](FINDINGS.md) for what this prototype answers and what it does not.
+See [FINDINGS.md](FINDINGS.md) for what this prototype answers and what it does not, and
+[MIGRATION.md](MIGRATION.md) for the plan and the ledger of HackDesk tests to port
+(`cargo xtask ledger ../hackdesk` refreshes it).
