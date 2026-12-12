@@ -9,6 +9,8 @@
 //!   offsets. Quiet's `src/editor/text.rs` does the same per block.
 //!
 //! Each frame re-parses nothing: `analysis` is refreshed after each edit, in `changed`.
+//! Only lines in view (and the cursor's line) are shaped. Other lines take the height they had
+//! when last shaped, or one row if they never were, so a long note costs what a screenful does.
 
 use crate::display::{DisplayLine, Style as RunStyle};
 use crate::document::Document;
@@ -122,6 +124,25 @@ pub struct Editor {
     dirty: bool,
     /// Rendered Mermaid and math, by kind, source and width. Rendering is too slow for every frame.
     pictures: RefCell<HashMap<PictureKey, Result<Picture, String>>>,
+    /// Heights of lines shaped earlier, for laying out lines that are not in view.
+    heights: RefCell<Heights>,
+}
+
+/// Line heights by a hash of everything that decides them (text, block, cursor on it), at one
+/// width. Wrapping depends on the width, so a new width starts over.
+#[derive(Default)]
+struct Heights {
+    width: Pixels,
+    by_key: HashMap<u64, Pixels>,
+}
+
+impl Heights {
+    fn key(text: &str, info: markdown::LineInfo, active: bool) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        (text, info, active).hash(&mut h);
+        h.finish()
+    }
 }
 
 impl Editor {
@@ -137,6 +158,7 @@ impl Editor {
             goal_x: None,
             dirty: false,
             pictures: RefCell::default(),
+            heights: RefCell::default(),
         }
     }
 
@@ -505,12 +527,11 @@ struct LaidLine {
     /// Absolute byte range of the line in the source.
     source: Range<usize>,
     display: DisplayLine,
-    text: WrappedLine,
+    /// The shaped text; `None` for lines out of view, which only have a position.
+    text: Option<WrappedLine>,
     origin: Point<Pixels>,
     line_height: Pixels,
     height: Pixels,
-    /// A line of a rich block whose picture is shown instead of its source.
-    hidden: bool,
     /// The picture of the rich block ending on this line.
     widget: Option<Widget>,
 }
@@ -537,43 +558,56 @@ pub struct Layout {
 impl Layout {
     /// The line holding source offset `offset`.
     fn line_at(&self, offset: usize) -> Option<&LaidLine> {
-        self.lines.iter().find(|l| l.source.start <= offset && offset <= l.source.end)
+        let n = self.lines.partition_point(|l| l.source.end < offset);
+        self.lines.get(n).filter(|l| l.source.start <= offset)
     }
 
     /// The top-left of the cursor at `offset`, and the height of its row.
     fn caret(&self, offset: usize) -> Option<(Point<Pixels>, Pixels)> {
         let line = self.line_at(offset)?;
+        let text = line.text.as_ref()?;
         let d = line.display.to_display(offset - line.source.start);
         let p = if line.display.text.is_empty() {
             Point::default()
         } else {
-            line.text.position_for_index(d, line.line_height)?
+            text.position_for_index(d, line.line_height)?
         };
         Some((line.origin + p, line.line_height))
     }
 
     /// The source offset nearest to a window position.
     fn offset_at(&self, p: Point<Pixels>) -> usize {
-        let Some(line) = self.lines.iter().find(|l| p.y < l.bottom()).or(self.lines.last()) else {
-            return 0;
-        };
+        let n = self.lines.partition_point(|l| l.bottom() <= p.y).min(self.lines.len().saturating_sub(1));
+        let Some(line) = self.lines.get(n) else { return 0 };
         if let Some(widget) = &line.widget
             && p.y >= line.origin.y + line.height
         {
             return widget.block_start;
         }
+        let Some(text) = &line.text else { return line.source.start };
         let local = p - line.origin;
         let d = if line.display.text.is_empty() {
             0
         } else {
-            line.text.closest_index_for_position(local, line.line_height).unwrap_or_else(|i| i)
+            text.closest_index_for_position(local, line.line_height).unwrap_or_else(|i| i)
         };
         line.source.start + line.display.to_source(d)
     }
 }
 
-/// Shape every source line at `width`. Lines are stacked from `origin`.
-fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut Window) -> Vec<LaidLine> {
+/// Lay out every source line at `width`, stacked from `origin`. Lines that overlap `visible` (a
+/// range of window y) and the cursor's line are shaped; the rest only get a position.
+fn lay_out(
+    editor: &Editor,
+    origin: Point<Pixels>,
+    width: Pixels,
+    visible: Range<Pixels>,
+    window: &mut Window,
+) -> Vec<LaidLine> {
+    let mut heights = editor.heights.borrow_mut();
+    if heights.width != width || heights.by_key.len() > 4 * editor.analysis.lines.len() + 64 {
+        *heights = Heights { width, by_key: HashMap::new() };
+    }
     let text = &editor.doc.text;
     let cursor = editor.doc.cursor();
     let line_ranges = markdown::line_ranges(text);
@@ -591,7 +625,6 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
     for (n, source) in line_ranges.iter().cloned().enumerate() {
         let info = editor.analysis.lines.get(n).copied().unwrap_or_default();
         let active = n == cursor_line;
-        let display = DisplayLine::build(text, n, source.clone(), &editor.analysis, active);
         let block = block_of[n].map(|i| &editor.analysis.blocks[i]);
         // A rich block shows its picture instead of its source unless the cursor is inside it.
         let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));
@@ -615,15 +648,13 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
             if let Some(w) = &widget {
                 y = w.bounds.bottom() + px(8.);
             }
-            let text = WrappedLine::default();
             lines.push(LaidLine {
                 source,
-                display,
-                text,
+                display: DisplayLine { info, ..Default::default() },
+                text: None,
                 origin: line_origin,
                 line_height: px(0.),
                 height: px(0.),
-                hidden,
                 widget,
             });
             continue;
@@ -635,6 +666,29 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
             y += font_size * 0.5; // space above headings
         }
         let indent = px(Theme::QUOTE_INDENT) * info.quote_depth as f32;
+        let key = Heights::key(&text[source.clone()], info, active);
+        let estimate = heights.by_key.get(&key).copied().unwrap_or(line_height);
+        if !active && (y + estimate <= visible.start || y >= visible.end) {
+            let line_origin = point(origin.x + indent, y);
+            y += estimate;
+            let widget = widget.map(|(picture, size, x, block_start)| {
+                let bounds = Bounds::new(point(x, y + px(8.)), size);
+                y = bounds.bottom() + px(8.);
+                Widget { picture, bounds, block_start }
+            });
+            lines.push(LaidLine {
+                source,
+                display: DisplayLine { info, ..Default::default() },
+                text: None,
+                origin: line_origin,
+                line_height,
+                height: estimate,
+                widget,
+            });
+            continue;
+        }
+
+        let display = DisplayLine::build(text, n, source.clone(), &editor.analysis, active);
         let marked = if active {
             editor.doc.marked.clone().map(|m| m.start - source.start..m.end - source.start)
         } else {
@@ -654,6 +708,7 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
             .and_then(|mut v| if v.is_empty() { None } else { Some(v.remove(0)) })
             .unwrap_or_default();
         let height = if display.text.is_empty() { line_height } else { shaped.size(line_height).height };
+        heights.by_key.insert(key, height);
         let line_origin = point(origin.x + indent, y);
         y += height;
         // While the block is edited, its picture previews under the source.
@@ -665,11 +720,10 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
         lines.push(LaidLine {
             source,
             display,
-            text: shaped,
+            text: Some(shaped),
             origin: line_origin,
             line_height,
             height,
-            hidden,
             widget,
         });
     }
@@ -771,7 +825,8 @@ impl Element for EditorElement {
                 gpui::AvailableSpace::Definite(w) => w,
                 _ => px(800.),
             });
-            let lines = lay_out(editor.read(cx), Point::default(), width, window);
+            // Nothing is in view yet: this only needs the total height.
+            let lines = lay_out(editor.read(cx), Point::default(), width, px(0.)..px(0.), window);
             let height = lines.last().map_or(px(0.), LaidLine::bottom);
             size(width, height)
         });
@@ -787,7 +842,9 @@ impl Element for EditorElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Rc<Layout> {
-        let lines = lay_out(self.editor.read(cx), bounds.origin, bounds.size.width, window);
+        let view = window.content_mask().bounds;
+        let visible = view.top()..view.bottom();
+        let lines = lay_out(self.editor.read(cx), bounds.origin, bounds.size.width, visible, window);
         Rc::new(Layout { bounds, lines })
     }
 
@@ -807,8 +864,13 @@ impl Element for EditorElement {
         let cursor = editor.doc.cursor();
         window.handle_input(&focus, ElementInputHandler::new(bounds, self.editor.clone()), cx);
 
+        // Only what is in view is painted.
+        let view = window.content_mask().bounds;
+        let in_view: Vec<&LaidLine> =
+            layout.lines.iter().filter(|l| l.bottom() > view.top() && l.origin.y < view.bottom()).collect();
+
         // Block backgrounds: code blocks and quote bars.
-        for line in &layout.lines {
+        for line in in_view.iter().copied() {
             let row = Bounds::new(point(bounds.left(), line.origin.y), size(bounds.size.width, line.height));
             if matches!(line.display.info.block, Block::Code | Block::Fence) {
                 window.paint_quad(fill(row.extend_x(px(8.)), Theme::code_background()));
@@ -824,11 +886,9 @@ impl Element for EditorElement {
 
         // Selection: one rectangle per visual row it covers.
         if !selection.is_empty() {
-            for line in layout
-                .lines
-                .iter()
-                .filter(|l| !l.hidden && l.source.start <= selection.end && selection.start <= l.source.end)
-            {
+            for line in in_view.iter().copied().filter(|l| {
+                l.text.is_some() && l.source.start <= selection.end && selection.start <= l.source.end
+            }) {
                 let a = selection.start.max(line.source.start);
                 let b = selection.end.min(line.source.end);
                 let (Some((pa, lh)), Some((pb, _))) = (layout.caret(a), layout.caret(b)) else { continue };
@@ -846,13 +906,15 @@ impl Element for EditorElement {
             }
         }
 
-        for line in layout.lines.iter().filter(|l| !l.hidden) {
-            let _ =
-                line.text.paint_background(line.origin, line.line_height, TextAlign::Left, None, window, cx);
-            let _ = line.text.paint(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+        for line in &in_view {
+            if let Some(text) = &line.text {
+                let _ =
+                    text.paint_background(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+                let _ = text.paint(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+            }
         }
 
-        for widget in layout.lines.iter().filter_map(|l| l.widget.as_ref()) {
+        for widget in in_view.iter().filter_map(|l| l.widget.as_ref()) {
             paint_widget(widget, window, cx);
         }
 

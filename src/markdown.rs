@@ -19,7 +19,7 @@ use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::ops::Range;
 
 /// What kind of block a source line belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Block {
     #[default]
     Paragraph,
@@ -32,7 +32,7 @@ pub enum Block {
 }
 
 /// Per-line facts. `quote_depth` is how many `>` the line is nested in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct LineInfo {
     pub block: Block,
     pub quote_depth: u8,

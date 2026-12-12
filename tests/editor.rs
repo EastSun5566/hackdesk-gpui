@@ -67,3 +67,23 @@ fn clicking_a_diagram_reveals_its_source() {
         assert_eq!(editor.offset_at(point(after.x + px(20.), after.y - px(20.))), Some(fence));
     });
 }
+
+#[test]
+fn only_lines_in_view_and_the_cursor_line_are_shaped() {
+    let text: String = (0..500).map(|n| format!("line {n}\n")).collect();
+    let start_of = |n: usize| text.find(&format!("line {n}\n")).unwrap();
+    let last = start_of(499);
+    let (mut cx, window) = common::open(&text, last); // far below the 1500px window
+    cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        let (first, _) = editor.caret_position(0).unwrap();
+        let (second, _) = editor.caret_position(start_of(1)).unwrap();
+        let row = second.y - first.y;
+        // Out of view and without the cursor: not shaped, so it has no caret position.
+        assert_eq!(editor.caret_position(start_of(300)), None);
+        // The cursor line is shaped wherever it is, and sits where every row above it adds up to.
+        let (cursor, _) = editor.caret_position(last).unwrap();
+        assert!(cursor.y > px(1500.));
+        assert!((cursor.y - first.y - row * 499.).abs() < px(0.5), "{cursor:?} {first:?} {row:?}");
+    });
+}

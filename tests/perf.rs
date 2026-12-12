@@ -1,5 +1,5 @@
-//! A rough number for FINDINGS.md: how long one frame takes for a long note, given that this
-//! prototype re-parses and lays out every line on every edit. `cargo test --release --test perf -- --ignored --nocapture`
+//! Rough numbers for FINDINGS.md: how long one frame takes for a long note. Each edit re-parses
+//! the whole note; each frame shapes only the lines in view. `cargo test --release --test perf -- --ignored --nocapture`
 
 mod common;
 
@@ -10,7 +10,7 @@ use std::time::Instant;
 #[ignore]
 fn typing_in_a_long_note() {
     let sample = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/sample.md")).unwrap();
-    for copies in [10, 100] {
+    for copies in [10, 100, 1000] {
         let text = sample.repeat(copies);
         let (mut cx, window) = common::open(&text, 0);
         let start = Instant::now();
