@@ -21,6 +21,21 @@ const greet = (name) => `Hello, ${name}!`;
 console.log(greet('world'));
 ```
 
+### Diagram
+
+```mermaid
+graph LR
+  A[打開筆記] --> B{有網路?}
+  B -->|有| C[同步到 HackMD]
+  B -->|沒有| D[存在本機]
+```
+
+### Math
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
+
 > A blockquote line.
 > > A nested quote with *emphasis*.
 

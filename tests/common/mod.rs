@@ -20,7 +20,7 @@ pub fn open(text: &str, cursor: usize) -> (HeadlessAppContext, WindowHandle<Edit
     );
     let text = text.to_string();
     let window = cx
-        .open_window(size(px(900.), px(1100.)), |window, cx| {
+        .open_window(size(px(900.), px(1500.)), |window, cx| {
             let editor = cx.new(|cx| Editor::new(text, None, cx));
             editor.update(cx, |e, _| e.doc.move_to(cursor, false));
             window.focus(&editor.focus_handle(cx), cx);

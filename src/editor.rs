@@ -12,7 +12,8 @@
 
 use crate::display::{DisplayLine, Style as RunStyle};
 use crate::document::Document;
-use crate::markdown::{self, Analysis, Block};
+use crate::markdown::{self, Analysis, Block, RichKind};
+use crate::rich::{self, Picture};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
     EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId, Hsla,
@@ -21,6 +22,8 @@ use gpui::{
     UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point, prelude::*, px, relative, rgb,
     size,
 };
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -75,6 +78,9 @@ impl Theme {
     fn quote_bar() -> Hsla {
         rgb(0xd0d7de).into()
     }
+    fn error() -> Hsla {
+        rgb(0xcf222e).into()
+    }
     fn selection() -> Hsla {
         gpui::rgba(0x0969da33).into()
     }
@@ -100,6 +106,9 @@ impl Theme {
     const QUOTE_INDENT: f32 = 16.;
 }
 
+/// A rendered picture is reused while the block's kind, source and the column width stay the same.
+type PictureKey = (RichKind, String, u32);
+
 pub struct Editor {
     focus_handle: FocusHandle,
     pub doc: Document,
@@ -111,6 +120,8 @@ pub struct Editor {
     /// The x the cursor aims for when moving up and down through lines of different lengths.
     goal_x: Option<Pixels>,
     dirty: bool,
+    /// Rendered Mermaid and math, by kind, source and width. Rendering is too slow for every frame.
+    pictures: RefCell<HashMap<PictureKey, Result<Picture, String>>>,
 }
 
 impl Editor {
@@ -125,12 +136,18 @@ impl Editor {
             selecting: false,
             goal_x: None,
             dirty: false,
+            pictures: RefCell::default(),
         }
     }
 
     /// Call after the text changed.
     fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.analysis = markdown::analyze(&self.doc.text);
+        // Forget pictures of blocks that are gone or changed.
+        let blocks = &self.analysis.blocks;
+        self.pictures
+            .get_mut()
+            .retain(|(kind, source, _), _| blocks.iter().any(|b| b.kind == *kind && b.source == *source));
         self.dirty = true;
         self.goal_x = None;
         window.notify_text_input_changed(&self.focus_handle);
@@ -290,6 +307,16 @@ impl Editor {
     /// The source offset a click at window position `p` would put the cursor at.
     pub fn offset_at(&self, p: Point<Pixels>) -> Option<usize> {
         Some(self.layout.as_ref()?.offset_at(p))
+    }
+
+    /// The picture for a rich block, rendered on first use.
+    fn picture(&self, kind: RichKind, source: &str, width: Pixels) -> Result<Picture, String> {
+        let key = (kind, source.to_string(), f32::from(width) as u32);
+        self.pictures
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| rich::render(kind, source, f32::from(width)))
+            .clone()
     }
 
     fn title(&self) -> String {
@@ -482,6 +509,24 @@ struct LaidLine {
     origin: Point<Pixels>,
     line_height: Pixels,
     height: Pixels,
+    /// A line of a rich block whose picture is shown instead of its source.
+    hidden: bool,
+    /// The picture of the rich block ending on this line.
+    widget: Option<Widget>,
+}
+
+/// A rich block's picture, drawn under the block's last line.
+struct Widget {
+    picture: Result<Picture, String>,
+    bounds: Bounds<Pixels>,
+    /// Where a click on the picture puts the cursor: the block's first line, revealing its source.
+    block_start: usize,
+}
+
+impl LaidLine {
+    fn bottom(&self) -> Pixels {
+        self.widget.as_ref().map_or(self.origin.y + self.height, |w| w.bounds.bottom())
+    }
 }
 
 pub struct Layout {
@@ -509,9 +554,14 @@ impl Layout {
 
     /// The source offset nearest to a window position.
     fn offset_at(&self, p: Point<Pixels>) -> usize {
-        let Some(line) = self.lines.iter().find(|l| p.y < l.origin.y + l.height).or(self.lines.last()) else {
+        let Some(line) = self.lines.iter().find(|l| p.y < l.bottom()).or(self.lines.last()) else {
             return 0;
         };
+        if let Some(widget) = &line.widget
+            && p.y >= line.origin.y + line.height
+        {
+            return widget.block_start;
+        }
         let local = p - line.origin;
         let d = if line.display.text.is_empty() {
             0
@@ -526,12 +576,58 @@ impl Layout {
 fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut Window) -> Vec<LaidLine> {
     let text = &editor.doc.text;
     let cursor = editor.doc.cursor();
+    let line_ranges = markdown::line_ranges(text);
+    // For each line, the rich block it belongs to, if any.
+    let mut block_of = vec![None; line_ranges.len()];
+    for (i, block) in editor.analysis.blocks.iter().enumerate() {
+        for slot in &mut block_of[block.lines.clone()] {
+            *slot = Some(i);
+        }
+    }
+    let cursor_line = line_ranges.partition_point(|r| r.end < cursor);
+
     let mut y = origin.y;
     let mut lines = Vec::new();
-    for (n, source) in markdown::line_ranges(text).into_iter().enumerate() {
+    for (n, source) in line_ranges.iter().cloned().enumerate() {
         let info = editor.analysis.lines.get(n).copied().unwrap_or_default();
-        let active = source.start <= cursor && cursor <= source.end;
+        let active = n == cursor_line;
         let display = DisplayLine::build(text, source.clone(), info, &editor.analysis, active);
+        let block = block_of[n].map(|i| &editor.analysis.blocks[i]);
+        // A rich block shows its picture instead of its source unless the cursor is inside it.
+        let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));
+        let widget = block.filter(|b| n + 1 == b.lines.end).map(|b| {
+            let picture = editor.picture(b.kind, &b.source, width);
+            let size = match &picture {
+                Ok(p) => size(px(p.width), px(p.height)),
+                Err(_) => size(width, px(Theme::BASE * 1.6)),
+            };
+            // Math is centred, as display math is; diagrams start at the left.
+            let x = if b.kind == RichKind::Math { origin.x + (width - size.width) / 2. } else { origin.x };
+            (picture, size, x, line_ranges[b.lines.start].start)
+        });
+        if hidden {
+            // An empty line at the top of where the picture goes.
+            let line_origin = point(origin.x, y);
+            let widget = widget.map(|(picture, size, x, block_start)| {
+                let bounds = Bounds::new(point(x, y + px(8.)), size);
+                Widget { picture, bounds, block_start }
+            });
+            if let Some(w) = &widget {
+                y = w.bounds.bottom() + px(8.);
+            }
+            let text = WrappedLine::default();
+            lines.push(LaidLine {
+                source,
+                display,
+                text,
+                origin: line_origin,
+                line_height: px(0.),
+                height: px(0.),
+                hidden,
+                widget,
+            });
+            continue;
+        }
 
         let font_size = px(Theme::font_size(info.block));
         let line_height = font_size * 1.6;
@@ -558,15 +654,24 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
             .and_then(|mut v| if v.is_empty() { None } else { Some(v.remove(0)) })
             .unwrap_or_default();
         let height = if display.text.is_empty() { line_height } else { shaped.size(line_height).height };
+        let line_origin = point(origin.x + indent, y);
+        y += height;
+        // While the block is edited, its picture previews under the source.
+        let widget = widget.map(|(picture, size, x, block_start)| {
+            let bounds = Bounds::new(point(x, y + px(8.)), size);
+            y = bounds.bottom() + px(8.);
+            Widget { picture, bounds, block_start }
+        });
         lines.push(LaidLine {
             source,
             display,
             text: shaped,
-            origin: point(origin.x + indent, y),
+            origin: line_origin,
             line_height,
             height,
+            hidden,
+            widget,
         });
-        y += height;
     }
     lines
 }
@@ -599,6 +704,10 @@ fn text_runs(display: &DisplayLine, block: Block, marked: Option<Range<usize>>) 
 fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
     let code = style.code || matches!(block, Block::Code | Block::Fence);
     let mut f: Font = font(if code { Theme::mono() } else { Theme::sans() });
+    if code {
+        // Code shows what was typed: `-->` stays three characters, not an arrow ligature.
+        f.features = gpui::FontFeatures::disable_ligatures();
+    }
     if style.strong || matches!(block, Block::Heading(_)) {
         f.weight = FontWeight::BOLD;
     }
@@ -663,7 +772,7 @@ impl Element for EditorElement {
                 _ => px(800.),
             });
             let lines = lay_out(editor.read(cx), Point::default(), width, window);
-            let height = lines.last().map_or(px(0.), |l| l.origin.y + l.height);
+            let height = lines.last().map_or(px(0.), LaidLine::bottom);
             size(width, height)
         });
         (id, ())
@@ -718,7 +827,7 @@ impl Element for EditorElement {
             for line in layout
                 .lines
                 .iter()
-                .filter(|l| l.source.start <= selection.end && selection.start <= l.source.end)
+                .filter(|l| !l.hidden && l.source.start <= selection.end && selection.start <= l.source.end)
             {
                 let a = selection.start.max(line.source.start);
                 let b = selection.end.min(line.source.end);
@@ -737,10 +846,14 @@ impl Element for EditorElement {
             }
         }
 
-        for line in &layout.lines {
+        for line in layout.lines.iter().filter(|l| !l.hidden) {
             let _ =
                 line.text.paint_background(line.origin, line.line_height, TextAlign::Left, None, window, cx);
             let _ = line.text.paint(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+        }
+
+        for widget in layout.lines.iter().filter_map(|l| l.widget.as_ref()) {
+            paint_widget(widget, window, cx);
         }
 
         if focus.is_focused(window)
@@ -751,6 +864,31 @@ impl Element for EditorElement {
 
         let layout = layout.clone();
         self.editor.update(cx, |editor, _| editor.layout = Some(layout));
+    }
+}
+
+/// Draw a rich block's picture, or its error message in red.
+fn paint_widget(widget: &Widget, window: &mut Window, cx: &mut App) {
+    match &widget.picture {
+        Ok(picture) => {
+            let corners = gpui::Corners::default();
+            let _ =
+                window.paint_image(widget.bounds, widget.bounds, corners, picture.image.clone(), 0, false);
+        }
+        Err(message) => {
+            let run = TextRun { color: Theme::error(), ..text_run(RunStyle::default(), Block::Paragraph, 0) };
+            let text = SharedString::from(format!("Cannot draw this block: {message}"));
+            let run = TextRun { len: text.len(), ..run };
+            let line = window.text_system().shape_line(text, px(Theme::BASE * 0.875), &[run], None);
+            let _ = line.paint(
+                widget.bounds.origin,
+                widget.bounds.size.height,
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
+        }
     }
 }
 

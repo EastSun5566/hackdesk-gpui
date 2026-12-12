@@ -64,12 +64,31 @@ pub struct Syntax {
     pub replace: Option<&'static str>,
 }
 
+/// What a rich block is drawn as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RichKind {
+    Mermaid,
+    Math,
+}
+
+/// A block drawn as a picture (see `rich.rs`): a ```` ```mermaid ```` fence, or `$$` math on
+/// lines of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RichBlock {
+    pub kind: RichKind,
+    /// The source lines it covers, fences and `$$` included.
+    pub lines: Range<usize>,
+    /// What to render: the text inside the fence or between the `$$`.
+    pub source: String,
+}
+
 #[derive(Debug, Default)]
 pub struct Analysis {
     /// One entry per source line (lines split on `\n`).
     pub lines: Vec<LineInfo>,
     pub spans: Vec<Span>,
     pub syntax: Vec<Syntax>,
+    pub blocks: Vec<RichBlock>,
 }
 
 /// Byte ranges of each line, without the `\n`. A text ending in `\n` has an empty last line.
@@ -96,7 +115,7 @@ pub fn analyze(text: &str) -> Analysis {
     let mut out = Analysis { lines: vec![LineInfo::default(); line_ranges.len()], ..Default::default() };
     let line_of = |offset: usize| line_ranges.partition_point(|r| r.end < offset);
 
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_MATH;
     let mut stack: Vec<Open> = Vec::new();
 
     for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
@@ -142,11 +161,25 @@ pub fn analyze(text: &str) -> Analysis {
                         for info in &mut out.lines[first..=last] {
                             info.block = Block::Code;
                         }
-                        if matches!(kind, pulldown_cmark::CodeBlockKind::Fenced(_)) {
+                        if let pulldown_cmark::CodeBlockKind::Fenced(info) = kind {
                             out.lines[first].block = Block::Fence;
-                            let closing = &text[line_ranges[last].clone()];
-                            if last > first && is_fence(closing) {
+                            let closed = last > first && is_fence(&text[line_ranges[last].clone()]);
+                            if closed {
                                 out.lines[last].block = Block::Fence;
+                            }
+                            if info.split_whitespace().next() == Some("mermaid") {
+                                let inner = first + 1..if closed { last } else { last + 1 };
+                                let source = match (inner.start < inner.end)
+                                    .then(|| line_ranges[inner.start].start..line_ranges[inner.end - 1].end)
+                                {
+                                    Some(r) => text[r].to_string(),
+                                    None => String::new(),
+                                };
+                                out.blocks.push(RichBlock {
+                                    kind: RichKind::Mermaid,
+                                    lines: first..last + 1,
+                                    source,
+                                });
                             }
                         }
                     }
@@ -198,6 +231,20 @@ pub fn analyze(text: &str) -> Analysis {
                     let c = parent.children.get_or_insert(tag.clone());
                     c.start = c.start.min(tag.start);
                     c.end = c.end.max(tag.end);
+                }
+            }
+            Event::DisplayMath(tex) => {
+                // A picture only when the `$$…$$` has its lines to itself.
+                let first = line_of(range.start);
+                let last = line_of(range.end);
+                let alone = text[line_ranges[first].start..range.start].trim().is_empty()
+                    && text[range.end..line_ranges[last].end].trim().is_empty();
+                if alone {
+                    out.blocks.push(RichBlock {
+                        kind: RichKind::Math,
+                        lines: first..last + 1,
+                        source: tex.trim().to_string(),
+                    });
                 }
             }
             Event::Code(_) => {
@@ -327,6 +374,18 @@ mod tests {
     #[test]
     fn an_indented_top_level_item_still_gets_a_bullet() {
         assert_eq!(hidden("# H\n\n  - item"), ["# ", "- "]);
+    }
+
+    #[test]
+    fn mermaid_and_display_math_blocks() {
+        use RichKind as Kind;
+        let t = "intro\n```mermaid\ngraph LR\n  A --> B\n```\n$$\nx^2\n$$\ninline $$y$$ stays text";
+        let blocks = analyze(t).blocks;
+        assert_eq!(blocks.len(), 2, "{blocks:?}");
+        assert_eq!((blocks[0].kind, blocks[0].lines.clone()), (Kind::Mermaid, 1..5));
+        assert_eq!(blocks[0].source, "graph LR\n  A --> B");
+        assert_eq!((blocks[1].kind, blocks[1].lines.clone()), (Kind::Math, 5..8));
+        assert_eq!(blocks[1].source, "x^2");
     }
 
     #[test]

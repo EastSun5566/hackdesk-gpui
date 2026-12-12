@@ -10,3 +10,4 @@ pub mod display;
 pub mod document;
 pub mod editor;
 pub mod markdown;
+pub mod rich;

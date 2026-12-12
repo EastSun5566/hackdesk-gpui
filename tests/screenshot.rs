@@ -28,4 +28,5 @@ fn screenshots() {
     shoot("cursor-in-paragraph", "A paragraph with");
     shoot("cursor-in-heading", "Lists");
     shoot("cursor-in-cjk", "這是一段中文");
+    shoot("cursor-in-mermaid", "  A[打開筆記]");
 }

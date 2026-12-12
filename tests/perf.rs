@@ -25,3 +25,20 @@ fn typing_in_a_long_note() {
         println!("{} lines, {} KB: {per_key:?} per keystroke", text.lines().count(), text.len() / 1024);
     }
 }
+
+#[test]
+#[ignore]
+fn rendering_rich_blocks() {
+    use hackdesk_gpui::rich::{Kind, render};
+    let cases = [
+        (Kind::Mermaid, "graph LR\n  A[打開筆記] --> B{有網路?}\n  B -->|有| C[同步]\n  B -->|沒有| D[本機]"),
+        (Kind::Mermaid, "sequenceDiagram\n  Alice->>Bob: Hi\n  Bob-->>Alice: Hello"),
+        (Kind::Math, r"\int_0^1 x^2\,dx = \frac{1}{3}"),
+    ];
+    for (kind, source) in cases {
+        render(kind, source, 700.).unwrap(); // warm up fonts
+        let start = Instant::now();
+        render(kind, source, 700.).unwrap();
+        println!("{kind:?} {:?}: {:?}", source.lines().next().unwrap(), start.elapsed());
+    }
+}

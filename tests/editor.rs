@@ -54,3 +54,16 @@ fn input_method_composes_then_commits() {
             .unwrap();
     });
 }
+
+#[test]
+fn clicking_a_diagram_reveals_its_source() {
+    let text = "intro\n```mermaid\ngraph LR\n  A --> B\n```\nafter";
+    let (mut cx, window) = common::open(text, text.len()); // cursor on "after": the diagram shows
+    let fence = text.find("```mermaid").unwrap();
+    cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        // Just above "after" is the picture.
+        let (after, _) = editor.caret_position(text.len()).unwrap();
+        assert_eq!(editor.offset_at(point(after.x + px(20.), after.y - px(20.))), Some(fence));
+    });
+}
