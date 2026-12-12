@@ -58,3 +58,7 @@ Lines out of view keep the height they had when last shaped.
 See [FINDINGS.md](FINDINGS.md) for what this prototype answers and what it does not, and
 [MIGRATION.md](MIGRATION.md) for the plan and the ledger of HackDesk tests to port
 (`cargo xtask ledger ../hackdesk` refreshes it).
+
+## License
+
+AGPL-3.0, the same as HackDesk. See [LICENSE](LICENSE).

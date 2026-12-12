@@ -177,8 +177,6 @@ kak   w d   → Selection(Resize(Motion(WordBegin))), then Edit(Delete, Selectio
 - **Other features**: double-click to select a word, drag and drop, dark mode, tables, images,
   HackMD syntax and syncing are not done.
 - **Selections across wrapped lines** are drawn in a simple way.
-- **License**: this prototype is MIT. HackDesk is AGPL-3.0, so the real codebase should be
-  AGPL-3.0 too.
 
 ## Next steps
 

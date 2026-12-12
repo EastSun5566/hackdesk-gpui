@@ -1,0 +1,14 @@
+[package]
+name = "hackdesk-settings"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "HackDesk's settings: what they hold, how a damaged file is read, and how they are stored."
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
