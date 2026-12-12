@@ -13,6 +13,7 @@ other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk do
 
 ```sh
 cargo run -- path/to/note.md   # without a path: fixtures/sample.md
+cargo run --example webview    # slides in the system web view (on Linux: X11 only)
 ```
 
 Needs a recent stable Rust (GPUI tracks the latest). On Linux, install `libxkbcommon-dev`,
@@ -30,7 +31,7 @@ cargo test --release --test perf -- --ignored --nocapture
 
 ## How it works
 
-About 1,500 lines of Rust (without tests) in four modules, each starting with a comment that explains it. Read
+About 1,900 lines of Rust (without tests) in five modules, each starting with a comment that explains it. Read
 them bottom-up:
 
 | File | What it does |
@@ -38,10 +39,12 @@ them bottom-up:
 | `src/document.rs` | The source text, the selection and undo (whole snapshots). No GUI. |
 | `src/markdown.rs` | Runs pulldown-cmark and records, per line, the block (heading level, quote, code), and, as byte ranges, the inline styles and the syntax to hide. |
 | `src/display.rs` | Turns one source line into the text that is drawn, and keeps a map between source and display offsets so clicks and the cursor land on the right byte. |
-| `src/editor.rs` | The GPUI view: key actions, mouse, the input method (IME) handler, and a custom element that shapes each line at its own font size, paints it, and remembers the layout for hit-testing. |
+| `src/rich.rs` | Draws Mermaid (pele-rs) and display math (katex-native) to images. |
+| `src/editor.rs` | The GPUI view: key actions, mouse, the input method (IME) handler, and a custom element that shapes each line in view at its own font size, paints it with any diagram or formula below it, and remembers the layout for hit-testing. |
 
 An edit goes: key or IME → `Document::replace` → `markdown::analyze` (whole document) → next
-frame `DisplayLine::build` per line → `shape_text` → paint.
+frame, for each line in view and the cursor's line, `DisplayLine::build` → `shape_text` → paint.
+Lines out of view keep the height they had when last shaped.
 
 ## References
 
