@@ -1,0 +1,76 @@
+{
+  "title": "Workspace",
+  "hackmdApiToken": "token-123",
+  "hackmdAccounts": {
+    "accounts": [],
+    "activeAccountId": null
+  },
+  "appearance": {
+    "theme": "system",
+    "presetId": "hackmd-neo",
+    "customSeed": {},
+    "typography": {
+      "uiFontStack": "Inter, system-ui, sans-serif",
+      "editorFontStack": "Inter, system-ui, sans-serif",
+      "uiFontSize": 14,
+      "editorFontSize": 15,
+      "fontSmoothing": "antialiased"
+    }
+  },
+  "onboarding": {
+    "hackmdTokenSetupDeferred": false
+  },
+  "localVault": {
+    "vaults": [],
+    "activeVaultId": null,
+    "workspaces": [],
+    "activeWorkspaceId": null
+  },
+  "editor": {
+    "mode": "standard"
+  },
+  "shortcuts": {},
+  "keyboardNavigation": {
+    "characterShortcutsEnabled": true,
+    "keyHintsVisible": true
+  },
+  "workspaceNavigation": {
+    "pinnedTeamIds": null
+  },
+  "ai": {
+    "providers": {
+      "codex": {
+        "enabled": false,
+        "model": null,
+        "commandPath": null,
+        "ignoreApiKey": false
+      },
+      "claude": {
+        "enabled": false,
+        "model": null,
+        "commandPath": null,
+        "ignoreApiKey": false
+      }
+    },
+    "defaultProvider": null,
+    "selectionChip": true,
+    "translateLanguage": "English",
+    "customCommands": []
+  },
+  "dictation": {
+    "enabled": false,
+    "locale": null
+  },
+  "offline": {
+    "keepHackmdNotes": true
+  },
+  "agentBridge": {
+    "enabled": false
+  },
+  "quickCapture": {
+    "keepOpen": false,
+    "pinShortcut": "mod+shift+p",
+    "toggleShortcut": "control+alt+h"
+  },
+  "appIcon": "system"
+}
