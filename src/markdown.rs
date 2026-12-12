@@ -89,6 +89,42 @@ pub struct Analysis {
     pub spans: Vec<Span>,
     pub syntax: Vec<Syntax>,
     pub blocks: Vec<RichBlock>,
+    /// For each line, the indices into `spans` and `syntax` that touch it, so a line can be
+    /// built without scanning the whole document.
+    pub line_spans: Vec<Vec<u32>>,
+    pub line_syntax: Vec<Vec<u32>>,
+}
+
+impl Analysis {
+    /// Spans that touch line `n`.
+    pub fn spans_on(&self, n: usize) -> impl Iterator<Item = &Span> {
+        self.line_spans.get(n).into_iter().flatten().map(|&i| &self.spans[i as usize])
+    }
+
+    /// Syntax that touches line `n`, in source order.
+    pub fn syntax_on(&self, n: usize) -> impl Iterator<Item = &Syntax> {
+        self.line_syntax.get(n).into_iter().flatten().map(|&i| &self.syntax[i as usize])
+    }
+}
+
+/// For each line, the indices of the ranges that overlap it.
+fn index_by_line<'a>(
+    lines: &[Range<usize>],
+    ranges: impl Iterator<Item = &'a Range<usize>>,
+) -> Vec<Vec<u32>> {
+    let mut index = vec![Vec::new(); lines.len()];
+    for (i, r) in ranges.enumerate() {
+        let first = lines.partition_point(|l| l.end < r.start);
+        for (n, line) in lines.iter().enumerate().skip(first) {
+            if n > first && line.start >= r.end {
+                break;
+            }
+            if r.start < line.end && r.end > line.start {
+                index[n].push(i as u32);
+            }
+        }
+    }
+    index
 }
 
 /// Byte ranges of each line, without the `\n`. A text ending in `\n` has an empty last line.
@@ -260,6 +296,8 @@ pub fn analyze(text: &str) -> Analysis {
     }
 
     out.syntax.sort_by_key(|s| s.range.start);
+    out.line_spans = index_by_line(&line_ranges, out.spans.iter().map(|s| &s.range));
+    out.line_syntax = index_by_line(&line_ranges, out.syntax.iter().map(|s| &s.range));
     out
 }
 

@@ -591,7 +591,7 @@ fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut W
     for (n, source) in line_ranges.iter().cloned().enumerate() {
         let info = editor.analysis.lines.get(n).copied().unwrap_or_default();
         let active = n == cursor_line;
-        let display = DisplayLine::build(text, source.clone(), info, &editor.analysis, active);
+        let display = DisplayLine::build(text, n, source.clone(), &editor.analysis, active);
         let block = block_of[n].map(|i| &editor.analysis.blocks[i]);
         // A rich block shows its picture instead of its source unless the cursor is inside it.
         let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));

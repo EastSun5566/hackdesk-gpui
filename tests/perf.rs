@@ -42,3 +42,21 @@ fn rendering_rich_blocks() {
         println!("{kind:?} {:?}: {:?}", source.lines().next().unwrap(), start.elapsed());
     }
 }
+
+#[test]
+#[ignore]
+fn analysis_alone() {
+    let sample = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/sample.md")).unwrap();
+    for copies in [100, 1000] {
+        let text = sample.repeat(copies);
+        let start = Instant::now();
+        let analysis = hackdesk_gpui::markdown::analyze(&text);
+        let parse = start.elapsed();
+        let ranges = hackdesk_gpui::markdown::line_ranges(&text);
+        let start = Instant::now();
+        for (n, r) in ranges.iter().enumerate() {
+            let _ = hackdesk_gpui::display::DisplayLine::build(&text, n, r.clone(), &analysis, false);
+        }
+        println!("{} lines: analyze {parse:?}, build every display line {:?}", ranges.len(), start.elapsed());
+    }
+}

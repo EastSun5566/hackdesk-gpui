@@ -47,20 +47,14 @@ pub struct DisplayLine {
 
 impl DisplayLine {
     /// Build the display line for source line `line` (absolute byte range in `source`).
-    pub fn build(
-        source: &str,
-        line: Range<usize>,
-        info: LineInfo,
-        analysis: &Analysis,
-        active: bool,
-    ) -> Self {
+    pub fn build(source: &str, n: usize, line: Range<usize>, analysis: &Analysis, active: bool) -> Self {
         let text = &source[line.clone()];
+        let info = analysis.lines[n];
         let local = |r: &Range<usize>| r.start.max(line.start) - line.start..r.end.min(line.end) - line.start;
-        let touches = |r: &Range<usize>| r.start < line.end && r.end > line.start;
 
         // Syntax on this line, merged where ranges overlap.
         let mut syntax: Vec<(Range<usize>, Option<&'static str>)> = Vec::new();
-        for s in analysis.syntax.iter().filter(|s| touches(&s.range)) {
+        for s in analysis.syntax_on(n) {
             let r = local(&s.range);
             match syntax.last_mut() {
                 Some((last, _)) if r.start <= last.end => last.end = last.end.max(r.end),
@@ -68,7 +62,7 @@ impl DisplayLine {
             }
         }
         let spans: Vec<(Range<usize>, Inline)> =
-            analysis.spans.iter().filter(|s| touches(&s.range)).map(|s| (local(&s.range), s.style)).collect();
+            analysis.spans_on(n).map(|s| (local(&s.range), s.style)).collect();
 
         // Split the line into kept / hidden / replaced pieces of source.
         enum Kind {
@@ -192,7 +186,7 @@ mod tests {
     fn line(text: &str, n: usize, active: bool) -> DisplayLine {
         let a = analyze(text);
         let r = line_ranges(text)[n].clone();
-        DisplayLine::build(text, r, a.lines[n], &a, active)
+        DisplayLine::build(text, n, r, &a, active)
     }
 
     #[test]
