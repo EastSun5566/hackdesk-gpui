@@ -57,14 +57,14 @@ From HackDesk `41fc9c0`.
 | links-templates-comments | 5 | 33 | 0 | 0 | 38 |
 | agent-bridge | 2 | 90 | 0 | 0 | 92 |
 | quick-capture | 3 | 26 | 0 | 0 | 29 |
-| settings-and-appearance | 3 | 200 | 0 | 0 | 203 |
+| settings-and-appearance | 3 | 200 | 78 | 1 | 124 |
 | app-and-os | 6 | 116 | 0 | 0 | 122 |
 | navigation-and-shortcuts | 2 | 352 | 0 | 0 | 354 |
 | tabs-panes-windows | 55 | 529 | 0 | 0 | 584 |
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 0 | 178 | 2452 |
+| **Total** | 138 | 2492 | 78 | 179 | 2373 |
 <!-- ledger:end -->
 
 ## Where each area goes

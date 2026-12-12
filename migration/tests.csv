@@ -568,51 +568,51 @@ electron-plumbing,unit,electron/src/main/renderer-url.test.ts,renderer URL helpe
 electron-plumbing,unit,electron/src/main/renderer-url.test.ts,renderer URL helpers > trusts only the configured dev server origin in development,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/renderer-url.test.ts,renderer URL helpers > ignores an environment override for loading and IPC trust in a packaged app,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/renderer-url.test.ts,renderer URL helpers > resolves renderer files without allowing path traversal,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
-settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > starts without a dialog when settings are readable,todo,
-settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > explains the problem with the file path and quits without changing it,todo,
-settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > reveals the file and continues once the user fixed it and tries again,todo,
-settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > resets only after explicit confirmation and reports the backup path,todo,
-settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > shows a failed reset and offers recovery again,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists keyboard navigation through the existing settings update,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > keeps agent access off until it is turned on, and keeps it across other updates",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists Quick Hack keep-open and shortcuts through the settings update,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > defaults onboarding state for old settings files without exposing the token,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > stores only ciphertext with private permissions and restores it without an in-memory token cache,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > serializes legacy migration with settings updates and preserves unrelated fields,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > keeps the legacy file on migration write failure, reports it and retries later",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > keeps local settings editable during a blocked legacy migration and retries protection later,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > preserves encrypted tokens and local settings when the keyring is unavailable, but allows explicit clearing",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > refuses Linux %s storage without storing a new plaintext token,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > preserves invalid ciphertext without falling back to a second plaintext credential: %j,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > migrates a legacy encrypted token file into an unnamed account,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > upserts the active token, adds a second account on request, and switches and forgets",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > encrypts the HackDesk copy of an imported CLI token and leaves the CLI configuration alone,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > preserves valid settings when a stored field or shortcut action is unknown,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > does not overwrite malformed settings during an update,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > serializes concurrent settings updates without losing fields,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > choosing folders accumulates vaults and activates the latest one,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > forgetting the active vault falls back to the first remaining one,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists named workspaces and opens one as it is created,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > rejects an unknown workspace mutation without touching settings,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns the %s editor mode,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns shortcut overrides,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns the pinned workspace order,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > rejects invalid shortcut overrides,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns appearance typography settings,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > defers first-run onboarding without configuring a token,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > clears deferred onboarding when a token is saved,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > clears a token without reopening deferred onboarding,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports missing hackmd-cli config as unavailable,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports hackmd-cli token availability without exposing the token,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > ignores invalid hackmd-cli config JSON for safe settings,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports custom hackmd-cli endpoints and blocks token import,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reads the hackmd-cli access token only for main-process import,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > damaged settings file > reports missing and valid files as readable, and malformed or unreadable files as problems",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > never writes defaults over a damaged file during normal reads and updates,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > keeps the exact damaged bytes as a backup before writing valid defaults,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > leaves a readable file alone and keeps the damaged file when the backup move fails,todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > damaged settings file > restores the damaged file when defaults cannot be written, so startup stays blocked",todo,
-settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > reports the backup path when defaults cannot be written and the restore fails,todo,
+settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > starts without a dialog when settings are readable,done,crates/settings/src/recovery.rs::readable_settings_start_without_a_dialog
+settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > explains the problem with the file path and quits without changing it,done,crates/settings/src/recovery.rs::the_problem_names_the_file_and_quitting_changes_nothing
+settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > reveals the file and continues once the user fixed it and tries again,done,crates/settings/src/recovery.rs::reveal_then_try_again_after_a_fix
+settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > resets only after explicit confirmation and reports the backup path,done,crates/settings/src/recovery.rs::reset_needs_confirmation_and_reports_the_backup
+settings-and-appearance,unit,electron/src/main/settings-recovery.test.ts,ensureReadableSettings > shows a failed reset and offers recovery again,done,crates/settings/src/recovery.rs::a_failed_reset_is_shown_and_recovery_is_offered_again
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists keyboard navigation through the existing settings update,done,crates/settings/src/store/tests.rs::keyboard_navigation_is_saved
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > keeps agent access off until it is turned on, and keeps it across other updates",done,crates/settings/src/store/tests.rs::agent_access_stays_off_until_turned_on
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists Quick Hack keep-open and shortcuts through the settings update,done,crates/settings/src/store/tests.rs::quick_hack_settings_save_one_at_a_time
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > defaults onboarding state for old settings files without exposing the token,done,crates/settings/src/store/tests.rs::old_files_get_onboarding_defaults_and_their_token_is_encrypted
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > stores only ciphertext with private permissions and restores it without an in-memory token cache,done,crates/settings/src/store/tests.rs::only_ciphertext_is_stored_with_private_permissions
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > serializes legacy migration with settings updates and preserves unrelated fields,done,crates/settings/src/store/tests.rs::legacy_migration_then_an_update_keep_every_field
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > keeps the legacy file on migration write failure, reports it and retries later",done,crates/settings/src/store/tests.rs::a_failed_migration_keeps_the_old_file_and_retries_later
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > keeps local settings editable during a blocked legacy migration and retries protection later,done,crates/settings/src/store/tests.rs::settings_stay_editable_while_a_legacy_token_cannot_be_protected
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > preserves encrypted tokens and local settings when the keyring is unavailable, but allows explicit clearing",done,crates/settings/src/store/tests.rs::a_locked_keyring_keeps_tokens_and_still_allows_disconnecting
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > refuses Linux %s storage without storing a new plaintext token,done,crates/settings/src/store/tests.rs::an_unavailable_keyring_never_stores_a_new_plain_text_token
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > preserves invalid ciphertext without falling back to a second plaintext credential: %j,done,crates/settings/src/store/tests.rs::invalid_ciphertext_is_kept_and_never_falls_back_to_plain_text
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > migrates a legacy encrypted token file into an unnamed account,done,crates/settings/src/store/tests.rs::a_legacy_encrypted_token_becomes_an_unnamed_account
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > upserts the active token, adds a second account on request, and switches and forgets",done,crates/settings/src/store/tests.rs::accounts_are_upserted_added_switched_and_forgotten
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > encrypts the HackDesk copy of an imported CLI token and leaves the CLI configuration alone,done,crates/settings/src/store/tests.rs::an_imported_cli_token_is_encrypted_and_the_cli_file_is_untouched
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > preserves valid settings when a stored field or shortcut action is unknown,done,crates/settings/src/store/tests.rs::unknown_values_fall_back_and_the_rest_is_kept
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > does not overwrite malformed settings during an update,done,crates/settings/src/store/tests.rs::a_malformed_file_is_not_overwritten_by_an_update
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > serializes concurrent settings updates without losing fields,done,crates/settings/src/store/tests.rs::consecutive_updates_keep_each_other_s_fields
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > choosing folders accumulates vaults and activates the latest one,done,crates/settings/src/store/tests.rs::choosing_folders_adds_them_and_opens_the_latest
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > forgetting the active vault falls back to the first remaining one,done,crates/settings/src/store/tests.rs::forgetting_the_open_folder_opens_the_first_remaining_one
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists named workspaces and opens one as it is created,done,crates/settings/src/vaults.rs::creating_a_workspace_opens_it_with_one_of_its_folders; src/store/tests.rs::workspaces_are_saved_and_open_when_created
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > rejects an unknown workspace mutation without touching settings,done,crates/settings/src/store/tests.rs::a_change_to_an_unknown_workspace_changes_nothing
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns the %s editor mode,done,crates/settings/src/store/tests.rs::editor_modes_are_saved
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns shortcut overrides,done,crates/settings/src/store/tests.rs::shortcut_overrides_are_saved
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns the pinned workspace order,done,crates/settings/src/store/tests.rs::the_pinned_team_order_is_saved
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > rejects invalid shortcut overrides,done,crates/settings/src/store/tests.rs::invalid_shortcut_overrides_are_rejected
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > persists and returns appearance typography settings,done,crates/settings/src/store/tests.rs::typography_is_saved
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > defers first-run onboarding without configuring a token,done,crates/settings/src/store/tests.rs::onboarding_can_be_deferred_without_a_token
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > clears deferred onboarding when a token is saved,done,crates/settings/src/store/tests.rs::saving_a_token_clears_deferred_onboarding
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > clears a token without reopening deferred onboarding,done,crates/settings/src/store/tests.rs::clearing_a_token_with_deferral_keeps_onboarding_closed
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports missing hackmd-cli config as unavailable,done,crates/settings/src/store/tests.rs::a_missing_cli_config_offers_nothing
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports hackmd-cli token availability without exposing the token,done,crates/settings/src/store/tests.rs::a_cli_token_is_reported_but_not_exposed
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > ignores invalid hackmd-cli config JSON for safe settings,done,crates/settings/src/store/tests.rs::an_invalid_cli_config_offers_nothing
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reports custom hackmd-cli endpoints and blocks token import,done,crates/settings/src/store/tests.rs::a_custom_cli_endpoint_blocks_import
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > reads the hackmd-cli access token only for main-process import,done,crates/settings/src/store/tests.rs::the_cli_token_is_read_trimmed
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > damaged settings file > reports missing and valid files as readable, and malformed or unreadable files as problems",done,crates/settings/src/store/tests.rs::inspect_reports_only_damaged_files
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > never writes defaults over a damaged file during normal reads and updates,done,crates/settings/src/store/tests.rs::reads_and_updates_never_overwrite_a_damaged_file
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > keeps the exact damaged bytes as a backup before writing valid defaults,done,crates/settings/src/store/tests.rs::reset_backs_up_the_exact_bytes_then_writes_defaults
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > leaves a readable file alone and keeps the damaged file when the backup move fails,done,crates/settings/src/store/tests.rs::reset_leaves_a_readable_file_alone_and_survives_a_failed_backup
+settings-and-appearance,unit,electron/src/main/settings.test.ts,"Electron settings > damaged settings file > restores the damaged file when defaults cannot be written, so startup stays blocked",done,crates/settings/src/store/tests.rs::reset_restores_the_damaged_file_when_defaults_cannot_be_written
+settings-and-appearance,unit,electron/src/main/settings.test.ts,Electron settings > damaged settings file > reports the backup path when defaults cannot be written and the restore fails,done,crates/settings/src/store/tests.rs::reset_names_the_backup_when_the_restore_fails_too
 app-and-os,unit,electron/src/main/unresponsive-sampler.test.ts,unresponsive sampler > collects and flushes renderer stack samples,todo,
 app-and-os,unit,electron/src/main/url-policy.test.ts,external URL dispatch > normalizes allowed URLs and never hands a blocked URL to the OS,todo,
 app-and-os,unit,electron/src/main/url-policy.test.ts,external URL dispatch > opens the HackMD edit URL even when a team publish link has another origin,todo,
@@ -1217,40 +1217,40 @@ quick-capture,unit,src/lib/quick-capture-shortcuts.test.ts,Quick Hack global hot
 quick-capture,unit,src/lib/quick-capture-shortcuts.test.ts,Quick Hack global hotkey > records the physical key when Shift or Option changes the character,todo,
 settings-and-appearance,unit,src/lib/scrollbar-mode.test.ts,scrollbar mode > reads scrollbars that take no width as overlay,todo,
 settings-and-appearance,unit,src/lib/scrollbar-mode.test.ts,"scrollbar mode > reads scrollbars that take width as classic, and records the mode on the root",todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > defaults older settings to character navigation and preserves explicit disable,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses valid settings content,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps agent access off by default and drops a damaged agent bridge section,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps opened HackMD notes offline by default and drops a damaged offline section,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > closes Quick Hack after capture by default and drops a damaged Quick Hack setting alone,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps dictation off until turned on and drops a damaged dictation section,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps AI providers off unless turned on and drops a damaged AI section,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps saved AI commands and drops only a damaged one,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses appearance settings when present,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses the %s editor mode,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses a stored app icon,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > falls back to the default app icon when the stored one no longer exists,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects an unknown editor mode,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses appearance typography and mainstream presets,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > fills missing font sizes from the typography defaults,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects unsafe custom font stacks,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects %s,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > throws a clear error for invalid JSON,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > throws a validation error for invalid settings shape,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses valid shortcut overrides and rejects invalid shortcut settings,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > defaults old settings to all-current-teams navigation and parses an explicit pin order,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects duplicate pinned team IDs,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > falls back to defaults and reports the error,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps valid stored fields when another field is invalid,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > migrates a legacy single-path vault into one active vault,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > repairs damaged vault lists without losing the other vaults,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > normalizes stored account lists and repairs the active account,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,"settings helpers > adds, activates and forgets accounts through pure helpers",todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,"settings helpers > adds, activates and forgets vaults through pure helpers",todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > groups known folders into named workspaces,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > extends the active workspace when a folder is added and drops it when forgotten,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > normalizes damaged workspaces instead of failing the whole section,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > reports malformed stored JSON instead of replacing it with defaults,todo,
-settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > serializes validated settings with stable formatting,todo,
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > defaults older settings to character navigation and preserves explicit disable,done,crates/settings/tests/parse.rs::older_files_get_character_navigation_and_key_hints
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses valid settings content,done,crates/settings/tests/parse.rs::a_title_alone_gets_every_default
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps agent access off by default and drops a damaged agent bridge section,done,crates/settings/tests/parse.rs::agent_access_is_off_by_default
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps opened HackMD notes offline by default and drops a damaged offline section,done,crates/settings/tests/parse.rs::opened_notes_are_kept_offline_by_default
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > closes Quick Hack after capture by default and drops a damaged Quick Hack setting alone,done,crates/settings/tests/parse.rs::a_damaged_quick_hack_setting_falls_back_alone
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps dictation off until turned on and drops a damaged dictation section,done,crates/settings/tests/parse.rs::dictation_is_off_until_turned_on
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps AI providers off unless turned on and drops a damaged AI section,done,crates/settings/tests/parse.rs::ai_providers_are_off_unless_turned_on
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps saved AI commands and drops only a damaged one,done,crates/settings/tests/parse.rs::a_damaged_ai_command_is_dropped_alone
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses appearance settings when present,done,crates/settings/tests/parse.rs::appearance_is_read_when_present
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses the %s editor mode,done,crates/settings/tests/parse.rs::every_editor_mode_is_read
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses a stored app icon,done,crates/settings/tests/parse.rs::an_icon_that_no_longer_exists_falls_back
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > falls back to the default app icon when the stored one no longer exists,done,crates/settings/tests/parse.rs::an_icon_that_no_longer_exists_falls_back
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects an unknown editor mode,done,crates/settings/tests/parse.rs::an_unknown_editor_mode_is_an_error
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses appearance typography and mainstream presets,done,crates/settings/tests/parse.rs::typography_and_presets_are_read
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > fills missing font sizes from the typography defaults,done,crates/settings/tests/parse.rs::missing_font_sizes_take_the_defaults
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects unsafe custom font stacks,done,crates/settings/tests/parse.rs::unsafe_font_stacks_are_errors
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects %s,done,crates/settings/tests/parse.rs::font_sizes_out_of_range_are_errors
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > throws a clear error for invalid JSON,done,crates/settings/tests/parse.rs::invalid_json_is_reported
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > throws a validation error for invalid settings shape,done,crates/settings/tests/parse.rs::an_empty_title_is_an_error
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > parses valid shortcut overrides and rejects invalid shortcut settings,done,crates/settings/tests/parse.rs::shortcut_overrides_are_checked
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > defaults old settings to all-current-teams navigation and parses an explicit pin order,done,crates/settings/tests/parse.rs::pinned_teams_keep_their_order
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > rejects duplicate pinned team IDs,done,crates/settings/tests/parse.rs::pinned_teams_must_be_unique
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > falls back to defaults and reports the error,dropped,parseSettingsOrDefault is only used by this test
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > keeps valid stored fields when another field is invalid,done,crates/settings/tests/parse.rs::one_invalid_field_leaves_the_others
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > migrates a legacy single-path vault into one active vault,done,crates/settings/src/vaults.rs::a_single_stored_path_becomes_one_active_folder
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > repairs damaged vault lists without losing the other vaults,done,crates/settings/src/vaults.rs::damaged_folder_lists_keep_the_good_entries
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > normalizes stored account lists and repairs the active account,done,crates/settings/src/accounts.rs::stored_lists_are_repaired
+settings-and-appearance,unit,src/lib/settings.test.ts,"settings helpers > adds, activates and forgets accounts through pure helpers",done,crates/settings/src/accounts.rs::accounts_are_added_activated_and_forgotten
+settings-and-appearance,unit,src/lib/settings.test.ts,"settings helpers > adds, activates and forgets vaults through pure helpers",done,crates/settings/src/vaults.rs::folders_are_added_activated_and_forgotten
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > groups known folders into named workspaces,done,crates/settings/src/vaults.rs::known_folders_group_into_named_workspaces
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > extends the active workspace when a folder is added and drops it when forgotten,done,crates/settings/src/vaults.rs::the_open_workspace_follows_added_and_forgotten_folders
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > normalizes damaged workspaces instead of failing the whole section,done,crates/settings/src/vaults.rs::damaged_workspaces_keep_the_good_entries
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > reports malformed stored JSON instead of replacing it with defaults,done,crates/settings/tests/parse.rs::invalid_json_is_reported
+settings-and-appearance,unit,src/lib/settings.test.ts,settings helpers > serializes validated settings with stable formatting,done,crates/settings/tests/parse.rs::settings_are_written_as_hackdesk_writes_them
 slides-and-books,unit,src/lib/slides.test.ts,parseSlides > splits slides at --- and vertical slides at ---- with blank lines around them,todo,
 slides-and-books,unit,src/lib/slides.test.ts,"parseSlides > keeps --- without blank lines around it as a rule, and reads CRLF and CR line endings",todo,
 slides-and-books,unit,src/lib/slides.test.ts,parseSlides > reads the front matter without splitting at its fences,todo,
