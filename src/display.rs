@@ -47,7 +47,13 @@ pub struct DisplayLine {
 
 impl DisplayLine {
     /// Build the display line for source line `line` (absolute byte range in `source`).
-    pub fn build(source: &str, line: Range<usize>, info: LineInfo, analysis: &Analysis, active: bool) -> Self {
+    pub fn build(
+        source: &str,
+        line: Range<usize>,
+        info: LineInfo,
+        analysis: &Analysis,
+        active: bool,
+    ) -> Self {
         let text = &source[line.clone()];
         let local = |r: &Range<usize>| r.start.max(line.start) - line.start..r.end.min(line.end) - line.start;
         let touches = |r: &Range<usize>| r.start < line.end && r.end > line.start;
@@ -61,12 +67,8 @@ impl DisplayLine {
                 _ => syntax.push((r, s.replace)),
             }
         }
-        let spans: Vec<(Range<usize>, Inline)> = analysis
-            .spans
-            .iter()
-            .filter(|s| touches(&s.range))
-            .map(|s| (local(&s.range), s.style))
-            .collect();
+        let spans: Vec<(Range<usize>, Inline)> =
+            analysis.spans.iter().filter(|s| touches(&s.range)).map(|s| (local(&s.range), s.style)).collect();
 
         // Split the line into kept / hidden / replaced pieces of source.
         enum Kind {
@@ -103,7 +105,9 @@ impl DisplayLine {
             match kind {
                 Kind::Keep { syntax } => {
                     let mut a = range.start;
-                    for b in cuts.iter().copied().filter(|c| *c > range.start && *c < range.end).chain([range.end]) {
+                    for b in
+                        cuts.iter().copied().filter(|c| *c > range.start && *c < range.end).chain([range.end])
+                    {
                         let mut style = style_at(&spans, a);
                         style.syntax = syntax;
                         out.push(&text[a..b], style);
@@ -210,7 +214,10 @@ mod tests {
         let d = line("a **bold** b", 0, true);
         assert_eq!(d.text, "a **bold** b");
         let syntax: Vec<_> = d.runs.iter().map(|(len, s)| (*len, s.syntax, s.strong)).collect();
-        assert_eq!(syntax, [(2, false, false), (2, true, false), (4, false, true), (2, true, false), (2, false, false)]);
+        assert_eq!(
+            syntax,
+            [(2, false, false), (2, true, false), (4, false, true), (2, true, false), (2, false, false)]
+        );
         for i in 0..=d.text.len() {
             assert_eq!(d.to_source(i), i);
             assert_eq!(d.to_display(i), i);
@@ -222,9 +229,9 @@ mod tests {
         assert_eq!(line("## Title", 0, false).text, "Title");
         assert_eq!(line("see [HackMD](https://hackmd.io).", 0, false).text, "see HackMD.");
         let bullet = line("- item", 0, false);
-        assert_eq!(bullet.text, "•item");
+        assert_eq!(bullet.text, "• item");
         // A click right after the bullet lands after the `- ` source marker.
-        assert_eq!(bullet.to_source("•".len()), 2);
+        assert_eq!(bullet.to_source("• ".len()), 2);
     }
 
     #[test]

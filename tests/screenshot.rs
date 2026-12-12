@@ -1,0 +1,31 @@
+//! Renders `fixtures/sample.md` without a screen and writes PNGs to `.local/shots/`, one per
+//! cursor position, so a person (or an agent) can look at the result.
+//!
+//! Run with `cargo test --test screenshot -- --nocapture`. On Linux it needs a Vulkan driver
+//! (Mesa's lavapipe works without a GPU); on macOS it uses Metal.
+
+mod common;
+
+use std::path::PathBuf;
+
+/// Render the sample with the cursor at the start of `cursor_at` and save it as `name`.png.
+fn shoot(name: &str, cursor_at: &str) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(root.join("fixtures/sample.md")).unwrap();
+    let cursor = text.find(cursor_at).expect("cursor text is in the sample");
+    let (mut cx, window) = common::open(&text, cursor);
+
+    let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
+    let dir = root.join(".local/shots");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("{name}.png"));
+    image.save(&path).unwrap();
+    println!("wrote {}", path.display());
+}
+
+#[test]
+fn screenshots() {
+    shoot("cursor-in-paragraph", "A paragraph with");
+    shoot("cursor-in-heading", "Lists");
+    shoot("cursor-in-cjk", "這是一段中文");
+}

@@ -1,0 +1,56 @@
+//! The two questions this prototype exists to answer, checked on real text layout:
+//! 1. With syntax hidden, do clicks and the cursor still land on the right source offsets?
+//! 2. Can lines of one document have different font sizes?
+//!
+//! It also checks the input method flow that composes CJK text.
+
+mod common;
+
+use gpui::{EntityInputHandler, point, px};
+
+#[test]
+fn clicks_on_a_line_with_hidden_syntax_map_to_source() {
+    let text = "a **bold** b\n\nlast";
+    let (mut cx, window) = common::open(text, text.len()); // cursor on "last": line 0 is inactive
+    cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        // Both sides of the hidden `**` are drawn at the same x.
+        let (before, _) = editor.caret_position(2).unwrap();
+        let (after, line_height) = editor.caret_position(4).unwrap();
+        assert_eq!(before.x, after.x);
+        // A click just right of the "o" in "bold" puts the cursor after it in the source.
+        let (o, _) = editor.caret_position(6).unwrap();
+        assert_eq!(editor.offset_at(point(o.x + px(1.), o.y + line_height / 2.)), Some(6));
+    });
+}
+
+#[test]
+fn headings_are_taller_than_paragraphs() {
+    let text = "# Big\n\nsmall";
+    let (mut cx, window) = common::open(text, text.len());
+    cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        let (_, heading) = editor.caret_position(3).unwrap();
+        let (_, paragraph) = editor.caret_position(text.len()).unwrap();
+        assert!(heading > paragraph * 1.5, "{heading:?} vs {paragraph:?}");
+    });
+}
+
+#[test]
+fn input_method_composes_then_commits() {
+    let (mut cx, window) = common::open("**粗**", "**粗".len());
+    cx.update(|app| {
+        window
+            .update(app, |editor, window, cx| {
+                editor.replace_and_mark_text_in_range(None, "ㄊ", None, window, cx);
+                editor.replace_and_mark_text_in_range(None, "體", None, window, cx);
+                assert_eq!(editor.doc.text, "**粗體**");
+                assert_eq!(editor.doc.marked, Some(5..8));
+                editor.replace_text_in_range(None, "體", window, cx);
+                assert_eq!(editor.doc.text, "**粗體**");
+                assert_eq!(editor.doc.marked, None);
+                assert_eq!(editor.doc.cursor(), 8);
+            })
+            .unwrap();
+    });
+}

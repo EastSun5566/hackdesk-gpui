@@ -1,0 +1,55 @@
+# hackdesk-gpui
+
+A minimal Markdown live preview editor on [GPUI](https://github.com/zed-industries/gpui), built to
+find out whether HackDesk could move from Electron + CodeMirror to native Rust.
+
+The Markdown source is the only truth: the document is one `String`, saving writes it back
+unchanged, and the preview is decoration on top. The line with the cursor shows its source; every
+other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk does today.
+
+![Cursor in the first paragraph](docs/cursor-in-paragraph.png)
+
+## Run
+
+```sh
+cargo run -- path/to/note.md   # without a path: fixtures/sample.md
+```
+
+Needs a recent stable Rust (GPUI tracks the latest). On Linux, install `libxkbcommon-dev`,
+`libxkbcommon-x11-dev`, `libwayland-dev` and a Vulkan driver.
+
+Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z, S, Q.
+
+## Test
+
+```sh
+cargo test                                        # logic, layout and input method tests
+cargo test --test screenshot -- --nocapture       # PNGs in .local/shots/, no screen needed
+cargo test --release --test perf -- --ignored --nocapture
+```
+
+## How it works
+
+About 1,500 lines of Rust (without tests) in four modules, each starting with a comment that explains it. Read
+them bottom-up:
+
+| File | What it does |
+|---|---|
+| `src/document.rs` | The source text, the selection and undo (whole snapshots). No GUI. |
+| `src/markdown.rs` | Runs pulldown-cmark and records, per line, the block (heading level, quote, code), and, as byte ranges, the inline styles and the syntax to hide. |
+| `src/display.rs` | Turns one source line into the text that is drawn, and keeps a map between source and display offsets so clicks and the cursor land on the right byte. |
+| `src/editor.rs` | The GPUI view: key actions, mouse, the input method (IME) handler, and a custom element that shapes each line at its own font size, paints it, and remembers the layout for hit-testing. |
+
+An edit goes: key or IME → `Document::replace` → `markdown::analyze` (whole document) → next
+frame `DisplayLine::build` per line → `shape_text` → paint.
+
+## References
+
+- gpui's `crates/gpui/examples/input.rs`: the input handler, UTF-16 offsets and IME marked text.
+- [Quiet](https://github.com/s1dashu/quiet-md) `src/editor/text.rs`: one custom element per block
+  of rich text, with a layout cache for hit-testing; the undo-by-snapshot approach.
+- Zed `crates/markdown/src/parser.rs`: pulldown-cmark events with source offsets.
+- HackDesk `src/components/hackmd-live-preview/inline-preview.ts`: which syntax hides on inactive
+  lines.
+
+See [FINDINGS.md](FINDINGS.md) for what this prototype answers and what it does not.

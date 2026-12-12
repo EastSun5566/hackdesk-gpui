@@ -93,10 +93,7 @@ struct Open {
 
 pub fn analyze(text: &str) -> Analysis {
     let line_ranges = line_ranges(text);
-    let mut out = Analysis {
-        lines: vec![LineInfo::default(); line_ranges.len()],
-        ..Default::default()
-    };
+    let mut out = Analysis { lines: vec![LineInfo::default(); line_ranges.len()], ..Default::default() };
     let line_of = |offset: usize| line_ranges.partition_point(|r| r.end < offset);
 
     let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
@@ -165,12 +162,16 @@ pub fn analyze(text: &str) -> Analysis {
                         }
                     }
                     Tag::Item => {
-                        let marker = list_marker(&text[range.clone()]);
+                        // The item's range may start with the indentation before its marker.
+                        let item = &text[range.clone()];
+                        let start = range.start + item.len() - item.trim_start_matches(' ').len();
+                        let marker = list_marker(&text[start..range.end]);
                         if marker > 0 {
-                            let marker_range = range.start..range.start + marker;
-                            let bullet = matches!(text.as_bytes()[range.start], b'-' | b'*' | b'+');
+                            let marker_range = start..start + marker;
+                            let bullet = matches!(text.as_bytes()[start], b'-' | b'*' | b'+');
                             if bullet {
-                                out.syntax.push(Syntax { range: marker_range.clone(), replace: Some("•") });
+                                out.syntax
+                                    .push(Syntax { range: marker_range.clone(), replace: Some("• ") });
                             }
                             out.spans.push(Span { range: marker_range, style: Inline::ListMarker });
                         }
@@ -277,12 +278,7 @@ mod tests {
     }
 
     fn styled(text: &str, style: Inline) -> Vec<&str> {
-        analyze(text)
-            .spans
-            .iter()
-            .filter(|s| s.style == style)
-            .map(|s| &text[s.range.clone()])
-            .collect()
+        analyze(text).spans.iter().filter(|s| s.style == style).map(|s| &text[s.range.clone()]).collect()
     }
 
     #[test]
@@ -324,8 +320,13 @@ mod tests {
         assert_eq!(a.lines[0].quote_depth, 1);
         assert_eq!(a.lines[1].quote_depth, 2);
         assert_eq!(hidden(t), ["> ", "> ", "> ", "- "]);
-        assert_eq!(a.syntax.iter().find(|s| s.replace.is_some()).unwrap().replace, Some("•"));
+        assert_eq!(a.syntax.iter().find(|s| s.replace.is_some()).unwrap().replace, Some("• "));
         assert_eq!(styled(t, Inline::ListMarker), ["- ", "1. "]);
+    }
+
+    #[test]
+    fn an_indented_top_level_item_still_gets_a_bullet() {
+        assert_eq!(hidden("# H\n\n  - item"), ["# ", "- "]);
     }
 
     #[test]

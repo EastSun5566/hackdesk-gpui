@@ -95,12 +95,20 @@ impl Document {
     }
 
     pub fn left(&mut self, extend: bool) {
-        let to = if !extend && !self.selection.is_empty() { self.selection.start } else { self.previous_boundary(self.cursor()) };
+        let to = if !extend && !self.selection.is_empty() {
+            self.selection.start
+        } else {
+            self.previous_boundary(self.cursor())
+        };
         self.move_to(to, extend);
     }
 
     pub fn right(&mut self, extend: bool) {
-        let to = if !extend && !self.selection.is_empty() { self.selection.end } else { self.next_boundary(self.cursor()) };
+        let to = if !extend && !self.selection.is_empty() {
+            self.selection.end
+        } else {
+            self.next_boundary(self.cursor())
+        };
         self.move_to(to, extend);
     }
 

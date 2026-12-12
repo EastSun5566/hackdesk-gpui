@@ -1,0 +1,768 @@
+//! The editor view: GPUI glue around `Document`, `markdown` and `display`.
+//!
+//! - `Editor` is the GPUI entity. It owns the document, handles key actions and mouse events,
+//!   and implements `EntityInputHandler`, which is how the platform's input method (IME)
+//!   inserts and composes text. That part follows gpui's `examples/input.rs`.
+//! - `EditorElement` is a custom element that lays out and paints every source line: one
+//!   `DisplayLine` per line, shaped with its own font size and wrapped to the width. It keeps
+//!   the result (`Layout`) so clicks and the cursor can be mapped between pixels and source
+//!   offsets. Quiet's `src/editor/text.rs` does the same per block.
+//!
+//! Each frame re-parses nothing: `analysis` is refreshed after each edit, in `changed`.
+
+use crate::display::{DisplayLine, Style as RunStyle};
+use crate::document::Document;
+use crate::markdown::{self, Analysis, Block};
+use gpui::{
+    App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
+    EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId, Hsla,
+    InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Pixels, Point, Render, SharedString, StrikethroughStyle, Style, TextAlign, TextRun, UTF16Selection,
+    UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point, prelude::*, px, relative, rgb,
+    size,
+};
+use std::ops::Range;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+actions!(
+    editor,
+    [
+        Backspace,
+        Delete,
+        Enter,
+        Tab,
+        Left,
+        Right,
+        Up,
+        Down,
+        SelectLeft,
+        SelectRight,
+        SelectUp,
+        SelectDown,
+        Home,
+        End,
+        SelectAll,
+        Copy,
+        Cut,
+        Paste,
+        Undo,
+        Redo,
+        Save,
+    ]
+);
+
+/// Colours and sizes in one place. Light mode only, for now.
+pub struct Theme;
+
+impl Theme {
+    const BASE: f32 = 16.;
+    fn text() -> Hsla {
+        rgb(0x24292f).into()
+    }
+    fn muted() -> Hsla {
+        rgb(0x8c959f).into()
+    }
+    fn accent() -> Hsla {
+        rgb(0x0969da).into()
+    }
+    fn background() -> Hsla {
+        rgb(0xffffff).into()
+    }
+    fn code_background() -> Hsla {
+        rgb(0xf3f4f6).into()
+    }
+    fn quote_bar() -> Hsla {
+        rgb(0xd0d7de).into()
+    }
+    fn selection() -> Hsla {
+        gpui::rgba(0x0969da33).into()
+    }
+
+    fn sans() -> &'static str {
+        if cfg!(target_os = "macos") { ".SystemUIFont" } else { "Inter" }
+    }
+    fn mono() -> &'static str {
+        if cfg!(target_os = "macos") { "Menlo" } else { "JetBrains Mono" }
+    }
+
+    /// Font size for a line's block. Headings get bigger.
+    fn font_size(block: Block) -> f32 {
+        match block {
+            Block::Heading(1) => 2.0 * Self::BASE,
+            Block::Heading(2) => 1.6 * Self::BASE,
+            Block::Heading(3) => 1.3 * Self::BASE,
+            Block::Heading(4) => 1.1 * Self::BASE,
+            Block::Code | Block::Fence => 0.875 * Self::BASE,
+            _ => Self::BASE,
+        }
+    }
+    const QUOTE_INDENT: f32 = 16.;
+}
+
+pub struct Editor {
+    focus_handle: FocusHandle,
+    pub doc: Document,
+    pub path: Option<PathBuf>,
+    analysis: Analysis,
+    /// What was painted last frame, for hit-testing and IME bounds.
+    layout: Option<Rc<Layout>>,
+    selecting: bool,
+    /// The x the cursor aims for when moving up and down through lines of different lengths.
+    goal_x: Option<Pixels>,
+    dirty: bool,
+}
+
+impl Editor {
+    pub fn new(text: String, path: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
+        let analysis = markdown::analyze(&text);
+        Self {
+            focus_handle: cx.focus_handle(),
+            doc: Document::new(text),
+            path,
+            analysis,
+            layout: None,
+            selecting: false,
+            goal_x: None,
+            dirty: false,
+        }
+    }
+
+    /// Call after the text changed.
+    fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.analysis = markdown::analyze(&self.doc.text);
+        self.dirty = true;
+        self.goal_x = None;
+        window.notify_text_input_changed(&self.focus_handle);
+        cx.notify();
+    }
+
+    /// Call after only the selection changed.
+    fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.notify_text_selection_changed(&self.focus_handle);
+        cx.notify();
+    }
+
+    // Key actions.
+
+    fn backspace(&mut self, _: &Backspace, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.backspace();
+        self.changed(w, cx);
+    }
+    fn delete(&mut self, _: &Delete, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.delete();
+        self.changed(w, cx);
+    }
+    fn enter(&mut self, _: &Enter, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.insert("\n");
+        self.changed(w, cx);
+    }
+    fn tab(&mut self, _: &Tab, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.insert("  ");
+        self.changed(w, cx);
+    }
+    fn left(&mut self, _: &Left, w: &mut Window, cx: &mut Context<Self>) {
+        self.goal_x = None;
+        self.doc.left(false);
+        self.moved(w, cx);
+    }
+    fn right(&mut self, _: &Right, w: &mut Window, cx: &mut Context<Self>) {
+        self.goal_x = None;
+        self.doc.right(false);
+        self.moved(w, cx);
+    }
+    fn select_left(&mut self, _: &SelectLeft, w: &mut Window, cx: &mut Context<Self>) {
+        self.goal_x = None;
+        self.doc.left(true);
+        self.moved(w, cx);
+    }
+    fn select_right(&mut self, _: &SelectRight, w: &mut Window, cx: &mut Context<Self>) {
+        self.goal_x = None;
+        self.doc.right(true);
+        self.moved(w, cx);
+    }
+    fn up(&mut self, _: &Up, w: &mut Window, cx: &mut Context<Self>) {
+        self.vertical(-1, false, w, cx);
+    }
+    fn down(&mut self, _: &Down, w: &mut Window, cx: &mut Context<Self>) {
+        self.vertical(1, false, w, cx);
+    }
+    fn select_up(&mut self, _: &SelectUp, w: &mut Window, cx: &mut Context<Self>) {
+        self.vertical(-1, true, w, cx);
+    }
+    fn select_down(&mut self, _: &SelectDown, w: &mut Window, cx: &mut Context<Self>) {
+        self.vertical(1, true, w, cx);
+    }
+    fn home(&mut self, _: &Home, w: &mut Window, cx: &mut Context<Self>) {
+        let start = self.doc.line_bounds(self.doc.cursor()).start;
+        self.doc.move_to(start, false);
+        self.moved(w, cx);
+    }
+    fn end(&mut self, _: &End, w: &mut Window, cx: &mut Context<Self>) {
+        let end = self.doc.line_bounds(self.doc.cursor()).end;
+        self.doc.move_to(end, false);
+        self.moved(w, cx);
+    }
+    fn select_all(&mut self, _: &SelectAll, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.select_all();
+        self.moved(w, cx);
+    }
+    fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.doc.selection.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(self.doc.selected_text().to_string()));
+        }
+    }
+    fn cut(&mut self, _: &Cut, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.doc.selection.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(self.doc.selected_text().to_string()));
+            self.doc.replace(self.doc.selection.clone(), "", crate::document::EditKind::Other);
+            self.changed(w, cx);
+        }
+    }
+    fn paste(&mut self, _: &Paste, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+            self.doc.replace(self.doc.selection.clone(), &text, crate::document::EditKind::Other);
+            self.changed(w, cx);
+        }
+    }
+    fn undo(&mut self, _: &Undo, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.undo();
+        self.changed(w, cx);
+    }
+    fn redo(&mut self, _: &Redo, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.redo();
+        self.changed(w, cx);
+    }
+    fn save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = &self.path {
+            match std::fs::write(path, &self.doc.text) {
+                Ok(()) => self.dirty = false,
+                Err(e) => eprintln!("save failed: {e}"),
+            }
+            cx.notify();
+        }
+    }
+
+    /// Move the cursor one visual row up (-1) or down (1), keeping its x.
+    fn vertical(&mut self, dir: i32, extend: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(layout) = self.layout.clone() else { return };
+        let Some((caret, line_height)) = layout.caret(self.doc.cursor()) else { return };
+        let x = *self.goal_x.get_or_insert(caret.x);
+        let y = if dir < 0 { caret.y - px(1.) } else { caret.y + line_height + px(1.) };
+        let target = if y < layout.bounds.top() {
+            0
+        } else if y > layout.bounds.bottom() {
+            self.doc.text.len()
+        } else {
+            layout.offset_at(point(x, y))
+        };
+        self.doc.move_to(target, extend);
+        self.moved(w, cx);
+    }
+
+    // Mouse.
+
+    fn mouse_down(&mut self, e: &MouseDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        w.focus(&self.focus_handle, cx);
+        let Some(layout) = self.layout.clone() else { return };
+        self.selecting = true;
+        self.goal_x = None;
+        self.doc.move_to(layout.offset_at(e.position), e.modifiers.shift);
+        self.moved(w, cx);
+    }
+    fn mouse_move(&mut self, e: &MouseMoveEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.selecting
+            && let Some(layout) = self.layout.clone()
+        {
+            self.doc.move_to(layout.offset_at(e.position), true);
+            self.moved(w, cx);
+        }
+    }
+    fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+        self.selecting = false;
+    }
+
+    /// Where the cursor for source `offset` was last drawn: top-left and row height.
+    pub fn caret_position(&self, offset: usize) -> Option<(Point<Pixels>, Pixels)> {
+        self.layout.as_ref()?.caret(offset)
+    }
+
+    /// The source offset a click at window position `p` would put the cursor at.
+    pub fn offset_at(&self, p: Point<Pixels>) -> Option<usize> {
+        Some(self.layout.as_ref()?.offset_at(p))
+    }
+
+    fn title(&self) -> String {
+        let name =
+            self.path.as_ref().and_then(|p| p.file_name()).map_or("Untitled".into(), |n| n.to_string_lossy());
+        format!("{}{name}", if self.dirty { "• " } else { "" })
+    }
+}
+
+impl Focusable for Editor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for Editor {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_window_title(&self.title());
+        div()
+            .id("editor")
+            .key_context("Editor")
+            .track_focus(&self.focus_handle)
+            .size_full()
+            .overflow_y_scroll()
+            .bg(Theme::background())
+            .cursor(CursorStyle::IBeam)
+            .on_action(cx.listener(Self::backspace))
+            .on_action(cx.listener(Self::delete))
+            .on_action(cx.listener(Self::enter))
+            .on_action(cx.listener(Self::tab))
+            .on_action(cx.listener(Self::left))
+            .on_action(cx.listener(Self::right))
+            .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(Self::down))
+            .on_action(cx.listener(Self::select_left))
+            .on_action(cx.listener(Self::select_right))
+            .on_action(cx.listener(Self::select_up))
+            .on_action(cx.listener(Self::select_down))
+            .on_action(cx.listener(Self::home))
+            .on_action(cx.listener(Self::end))
+            .on_action(cx.listener(Self::select_all))
+            .on_action(cx.listener(Self::copy))
+            .on_action(cx.listener(Self::cut))
+            .on_action(cx.listener(Self::paste))
+            .on_action(cx.listener(Self::undo))
+            .on_action(cx.listener(Self::redo))
+            .on_action(cx.listener(Self::save))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
+            .child(
+                div()
+                    .max_w(px(760.))
+                    .mx_auto()
+                    .px(px(40.))
+                    .py(px(32.))
+                    .child(EditorElement { editor: cx.entity() }),
+            )
+    }
+}
+
+// Input method support. The platform speaks UTF-16 offsets into the whole document.
+impl EntityInputHandler for Editor {
+    fn text_for_range(
+        &mut self,
+        range: Range<usize>,
+        actual: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let range = self.doc.from_utf16(range.start)..self.doc.from_utf16(range.end);
+        actual.replace(self.doc.to_utf16(range.start)..self.doc.to_utf16(range.end));
+        Some(self.doc.text[range].to_string())
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let s = &self.doc.selection;
+        Some(UTF16Selection {
+            range: self.doc.to_utf16(s.start)..self.doc.to_utf16(s.end),
+            reversed: self.doc.reversed,
+        })
+    }
+
+    fn set_selected_text_range(&mut self, range: Range<usize>, w: &mut Window, cx: &mut Context<Self>) {
+        self.doc.selection = self.doc.from_utf16(range.start)..self.doc.from_utf16(range.end);
+        self.doc.reversed = false;
+        self.moved(w, cx);
+    }
+
+    fn text_length_utf16(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<usize> {
+        Some(self.doc.to_utf16(self.doc.text.len()))
+    }
+
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        self.doc.marked.as_ref().map(|r| self.doc.to_utf16(r.start)..self.doc.to_utf16(r.end))
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.doc.marked = None;
+        cx.notify();
+    }
+
+    /// Commit text: typing, or the end of an IME composition.
+    fn replace_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let range = self.input_range(range);
+        self.doc.selection = range;
+        self.doc.insert(text);
+        self.changed(w, cx);
+    }
+
+    /// IME composition in progress: replace and keep the new text marked (underlined).
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        selected: Option<Range<usize>>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let range = self.input_range(range);
+        self.doc.selection = range.clone();
+        self.doc.insert(text);
+        if !text.is_empty() {
+            self.doc.marked = Some(range.start..range.start + text.len());
+        }
+        if let Some(sel) = selected {
+            let base = self.doc.to_utf16(range.start);
+            let len = text.encode_utf16().count();
+            let a = self.doc.from_utf16(base + sel.start.min(len));
+            let b = self.doc.from_utf16(base + sel.end.min(len));
+            self.doc.selection = a..b;
+        }
+        self.changed(w, cx);
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        range: Range<usize>,
+        _: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let layout = self.layout.as_ref()?;
+        let (p, line_height) = layout.caret(self.doc.from_utf16(range.start))?;
+        Some(Bounds::new(p, size(px(2.), line_height)))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        p: Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        let offset = self.layout.as_ref()?.offset_at(p);
+        Some(self.doc.to_utf16(offset))
+    }
+}
+
+impl Editor {
+    /// The source range an input method event applies to: the one given, else the composition,
+    /// else the selection.
+    fn input_range(&self, utf16: Option<Range<usize>>) -> Range<usize> {
+        utf16
+            .map(|r| self.doc.from_utf16(r.start)..self.doc.from_utf16(r.end))
+            .or(self.doc.marked.clone())
+            .unwrap_or(self.doc.selection.clone())
+    }
+}
+
+// Layout.
+
+/// One source line, laid out.
+struct LaidLine {
+    /// Absolute byte range of the line in the source.
+    source: Range<usize>,
+    display: DisplayLine,
+    text: WrappedLine,
+    origin: Point<Pixels>,
+    line_height: Pixels,
+    height: Pixels,
+}
+
+pub struct Layout {
+    bounds: Bounds<Pixels>,
+    lines: Vec<LaidLine>,
+}
+
+impl Layout {
+    /// The line holding source offset `offset`.
+    fn line_at(&self, offset: usize) -> Option<&LaidLine> {
+        self.lines.iter().find(|l| l.source.start <= offset && offset <= l.source.end)
+    }
+
+    /// The top-left of the cursor at `offset`, and the height of its row.
+    fn caret(&self, offset: usize) -> Option<(Point<Pixels>, Pixels)> {
+        let line = self.line_at(offset)?;
+        let d = line.display.to_display(offset - line.source.start);
+        let p = if line.display.text.is_empty() {
+            Point::default()
+        } else {
+            line.text.position_for_index(d, line.line_height)?
+        };
+        Some((line.origin + p, line.line_height))
+    }
+
+    /// The source offset nearest to a window position.
+    fn offset_at(&self, p: Point<Pixels>) -> usize {
+        let Some(line) = self.lines.iter().find(|l| p.y < l.origin.y + l.height).or(self.lines.last()) else {
+            return 0;
+        };
+        let local = p - line.origin;
+        let d = if line.display.text.is_empty() {
+            0
+        } else {
+            line.text.closest_index_for_position(local, line.line_height).unwrap_or_else(|i| i)
+        };
+        line.source.start + line.display.to_source(d)
+    }
+}
+
+/// Shape every source line at `width`. Lines are stacked from `origin`.
+fn lay_out(editor: &Editor, origin: Point<Pixels>, width: Pixels, window: &mut Window) -> Vec<LaidLine> {
+    let text = &editor.doc.text;
+    let cursor = editor.doc.cursor();
+    let mut y = origin.y;
+    let mut lines = Vec::new();
+    for (n, source) in markdown::line_ranges(text).into_iter().enumerate() {
+        let info = editor.analysis.lines.get(n).copied().unwrap_or_default();
+        let active = source.start <= cursor && cursor <= source.end;
+        let display = DisplayLine::build(text, source.clone(), info, &editor.analysis, active);
+
+        let font_size = px(Theme::font_size(info.block));
+        let line_height = font_size * 1.6;
+        if matches!(info.block, Block::Heading(_)) && n > 0 {
+            y += font_size * 0.5; // space above headings
+        }
+        let indent = px(Theme::QUOTE_INDENT) * info.quote_depth as f32;
+        let marked = if active {
+            editor.doc.marked.clone().map(|m| m.start - source.start..m.end - source.start)
+        } else {
+            None
+        };
+        let runs = text_runs(&display, info.block, marked);
+        let shaped = window
+            .text_system()
+            .shape_text(
+                SharedString::from(display.text.clone()),
+                font_size,
+                &runs,
+                Some(width - indent),
+                None,
+            )
+            .ok()
+            .and_then(|mut v| if v.is_empty() { None } else { Some(v.remove(0)) })
+            .unwrap_or_default();
+        let height = if display.text.is_empty() { line_height } else { shaped.size(line_height).height };
+        lines.push(LaidLine {
+            source,
+            display,
+            text: shaped,
+            origin: point(origin.x + indent, y),
+            line_height,
+            height,
+        });
+        y += height;
+    }
+    lines
+}
+
+/// GPUI text runs for a display line. `marked` (the IME composition, in display offsets on the
+/// active line) is underlined.
+fn text_runs(display: &DisplayLine, block: Block, marked: Option<Range<usize>>) -> Vec<TextRun> {
+    let mut runs = Vec::new();
+    let mut at = 0;
+    for &(len, style) in &display.runs {
+        // Split at the marked range's ends so it can be underlined on its own.
+        let mut cuts = vec![at, at + len];
+        if let Some(m) = &marked {
+            cuts.extend([m.start, m.end].into_iter().filter(|c| *c > at && *c < at + len));
+        }
+        cuts.sort_unstable();
+        for pair in cuts.windows(2) {
+            let mut run = text_run(style, block, pair[1] - pair[0]);
+            if marked.as_ref().is_some_and(|m| m.start <= pair[0] && pair[1] <= m.end) {
+                run.underline =
+                    Some(UnderlineStyle { thickness: px(1.), color: Some(Theme::text()), wavy: false });
+            }
+            runs.push(run);
+        }
+        at += len;
+    }
+    runs
+}
+
+fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
+    let code = style.code || matches!(block, Block::Code | Block::Fence);
+    let mut f: Font = font(if code { Theme::mono() } else { Theme::sans() });
+    if style.strong || matches!(block, Block::Heading(_)) {
+        f.weight = FontWeight::BOLD;
+    }
+    if style.emphasis {
+        f.style = FontStyle::Italic;
+    }
+    let color = if style.syntax || block == Block::Fence {
+        Theme::muted()
+    } else if style.link || style.marker {
+        Theme::accent()
+    } else {
+        Theme::text()
+    };
+    TextRun {
+        len,
+        font: f,
+        color,
+        background_color: (style.code && block != Block::Code).then(Theme::code_background),
+        underline: style.link.then(|| UnderlineStyle {
+            thickness: px(1.),
+            color: Some(Theme::accent()),
+            wavy: false,
+        }),
+        strikethrough: style
+            .strikethrough
+            .then(|| StrikethroughStyle { thickness: px(1.), color: Some(Theme::text()) }),
+    }
+}
+
+// The element.
+
+struct EditorElement {
+    editor: Entity<Editor>,
+}
+
+impl Element for EditorElement {
+    type RequestLayoutState = ();
+    type PrepaintState = Rc<Layout>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        _: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        let editor = self.editor.clone();
+        // The height depends on how lines wrap at the width we are given.
+        let id = window.request_measured_layout(style, move |known, available, window, cx| {
+            let width = known.width.unwrap_or(match available.width {
+                gpui::AvailableSpace::Definite(w) => w,
+                _ => px(800.),
+            });
+            let lines = lay_out(editor.read(cx), Point::default(), width, window);
+            let height = lines.last().map_or(px(0.), |l| l.origin.y + l.height);
+            size(width, height)
+        });
+        (id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Rc<Layout> {
+        let lines = lay_out(self.editor.read(cx), bounds.origin, bounds.size.width, window);
+        Rc::new(Layout { bounds, lines })
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        layout: &mut Rc<Layout>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let editor = self.editor.read(cx);
+        let focus = editor.focus_handle.clone();
+        let selection = editor.doc.selection.clone();
+        let cursor = editor.doc.cursor();
+        window.handle_input(&focus, ElementInputHandler::new(bounds, self.editor.clone()), cx);
+
+        // Block backgrounds: code blocks and quote bars.
+        for line in &layout.lines {
+            let row = Bounds::new(point(bounds.left(), line.origin.y), size(bounds.size.width, line.height));
+            if matches!(line.display.info.block, Block::Code | Block::Fence) {
+                window.paint_quad(fill(row.extend_x(px(8.)), Theme::code_background()));
+            }
+            for depth in 0..line.display.info.quote_depth {
+                let x = bounds.left() + px(Theme::QUOTE_INDENT) * depth as f32;
+                window.paint_quad(fill(
+                    Bounds::new(point(x, line.origin.y), size(px(3.), line.height)),
+                    Theme::quote_bar(),
+                ));
+            }
+        }
+
+        // Selection: one rectangle per visual row it covers.
+        if !selection.is_empty() {
+            for line in layout
+                .lines
+                .iter()
+                .filter(|l| l.source.start <= selection.end && selection.start <= l.source.end)
+            {
+                let a = selection.start.max(line.source.start);
+                let b = selection.end.min(line.source.end);
+                let (Some((pa, lh)), Some((pb, _))) = (layout.caret(a), layout.caret(b)) else { continue };
+                let right = if selection.end > line.source.end { bounds.right() } else { pb.x };
+                let mut y = pa.y;
+                while y <= pb.y {
+                    let x0 = if y == pa.y { pa.x } else { line.origin.x };
+                    let x1 = if y == pb.y { right } else { bounds.right() };
+                    window.paint_quad(fill(
+                        Bounds::from_corners(point(x0, y), point(x1.max(x0 + px(4.)), y + lh)),
+                        Theme::selection(),
+                    ));
+                    y += lh;
+                }
+            }
+        }
+
+        for line in &layout.lines {
+            let _ =
+                line.text.paint_background(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+            let _ = line.text.paint(line.origin, line.line_height, TextAlign::Left, None, window, cx);
+        }
+
+        if focus.is_focused(window)
+            && let Some((p, lh)) = layout.caret(cursor)
+        {
+            window.paint_quad(fill(Bounds::new(p, size(px(2.), lh)), Theme::accent()));
+        }
+
+        let layout = layout.clone();
+        self.editor.update(cx, |editor, _| editor.layout = Some(layout));
+    }
+}
+
+trait ExtendX {
+    fn extend_x(self, by: Pixels) -> Self;
+}
+
+impl ExtendX for Bounds<Pixels> {
+    /// Grow left and right by `by`, so code blocks get a little padding.
+    fn extend_x(mut self, by: Pixels) -> Self {
+        self.origin.x -= by;
+        self.size.width += by * 2.;
+        self
+    }
+}
