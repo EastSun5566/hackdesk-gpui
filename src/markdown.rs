@@ -1,0 +1,337 @@
+//! Markdown analysis: what each source line is, and which source ranges are styled or hidden.
+//!
+//! The editor never turns Markdown into another document. It keeps the source text and asks this
+//! module, after every edit, for three things:
+//!
+//! - `lines`: the block each source line belongs to (heading, quote, code, ...), which sets its
+//!   font size and background.
+//! - `spans`: inline styles over byte ranges of the source (bold, italic, link text, ...).
+//! - `syntax`: byte ranges of Markdown punctuation (`**`, `# `, `](url)`, ...). `display.rs` hides
+//!   them on every line except the one with the cursor.
+//!
+//! The parser is pulldown-cmark. Its `into_offset_iter` gives each event the byte range it covers
+//! in the source, which is the same approach Zed's `crates/markdown/src/parser.rs` takes.
+//!
+//! The rule for inline syntax is simple: for a tag such as `**bold**` or `[text](url)`, everything
+//! between the tag's own range and the range of its children is syntax.
+
+use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
+use std::ops::Range;
+
+/// What kind of block a source line belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Block {
+    #[default]
+    Paragraph,
+    /// An ATX heading, `# ` to `###### `.
+    Heading(u8),
+    /// A line inside a fenced or indented code block.
+    Code,
+    /// The opening or closing line of a fenced code block (```` ```js ````).
+    Fence,
+}
+
+/// Per-line facts. `quote_depth` is how many `>` the line is nested in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct LineInfo {
+    pub block: Block,
+    pub quote_depth: u8,
+}
+
+/// An inline style. Several may overlap (bold inside a link).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Inline {
+    Strong,
+    Emphasis,
+    Strikethrough,
+    Code,
+    Link,
+    /// A list marker such as `-` or `1.`; drawn in the accent colour, never hidden.
+    ListMarker,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub range: Range<usize>,
+    pub style: Inline,
+}
+
+/// A piece of syntax to hide on inactive lines. `replace` is shown instead, if any
+/// (a bullet `•` for `-`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Syntax {
+    pub range: Range<usize>,
+    pub replace: Option<&'static str>,
+}
+
+#[derive(Debug, Default)]
+pub struct Analysis {
+    /// One entry per source line (lines split on `\n`).
+    pub lines: Vec<LineInfo>,
+    pub spans: Vec<Span>,
+    pub syntax: Vec<Syntax>,
+}
+
+/// Byte ranges of each line, without the `\n`. A text ending in `\n` has an empty last line.
+pub fn line_ranges(text: &str) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut start = 0;
+    for (i, _) in text.match_indices('\n') {
+        ranges.push(start..i);
+        start = i + 1;
+    }
+    ranges.push(start..text.len());
+    ranges
+}
+
+/// An open tag while walking events: where it started and the span of its children so far.
+struct Open {
+    tag_range: Range<usize>,
+    children: Option<Range<usize>>,
+    style: Option<Inline>,
+}
+
+pub fn analyze(text: &str) -> Analysis {
+    let line_ranges = line_ranges(text);
+    let mut out = Analysis {
+        lines: vec![LineInfo::default(); line_ranges.len()],
+        ..Default::default()
+    };
+    let line_of = |offset: usize| line_ranges.partition_point(|r| r.end < offset);
+
+    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let mut stack: Vec<Open> = Vec::new();
+
+    for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
+        // Every event is a child of the innermost open tag: widen that tag's children range.
+        if !matches!(event, Event::End(_))
+            && let Some(open) = stack.last_mut()
+        {
+            let c = open.children.get_or_insert(range.clone());
+            c.start = c.start.min(range.start);
+            c.end = c.end.max(range.end);
+        }
+
+        match event {
+            Event::Start(tag) => {
+                let style = match &tag {
+                    Tag::Strong => Some(Inline::Strong),
+                    Tag::Emphasis => Some(Inline::Emphasis),
+                    Tag::Strikethrough => Some(Inline::Strikethrough),
+                    Tag::Link { .. } => Some(Inline::Link),
+                    _ => None,
+                };
+                match &tag {
+                    Tag::Heading { level, .. } => {
+                        let first = line_of(range.start);
+                        out.lines[first].block = Block::Heading(heading_number(*level));
+                        // Hide the `#`s and the spaces after them.
+                        let line = &text[line_ranges[first].clone()];
+                        let indent = line.len() - line.trim_start().len();
+                        let hashes = line[indent..].bytes().take_while(|b| *b == b'#').count();
+                        let spaces = line[indent + hashes..].bytes().take_while(|b| *b == b' ').count();
+                        if hashes > 0 {
+                            let start = line_ranges[first].start;
+                            out.syntax.push(Syntax {
+                                range: start..start + indent + hashes + spaces,
+                                replace: None,
+                            });
+                        }
+                    }
+                    Tag::CodeBlock(kind) => {
+                        let first = line_of(range.start);
+                        // The range ends after the closing fence's newline; step back into it.
+                        let last = line_of(range.end.saturating_sub(1).max(range.start));
+                        for info in &mut out.lines[first..=last] {
+                            info.block = Block::Code;
+                        }
+                        if matches!(kind, pulldown_cmark::CodeBlockKind::Fenced(_)) {
+                            out.lines[first].block = Block::Fence;
+                            let closing = &text[line_ranges[last].clone()];
+                            if last > first && is_fence(closing) {
+                                out.lines[last].block = Block::Fence;
+                            }
+                        }
+                    }
+                    Tag::BlockQuote(_) => {
+                        let first = line_of(range.start);
+                        let last = line_of(range.end.saturating_sub(1).max(range.start));
+                        for (n, info) in out.lines[first..=last].iter_mut().enumerate() {
+                            info.quote_depth += 1;
+                            let line = line_ranges[first + n].clone();
+                            if let Some(marker) = quote_marker(text, line, info.quote_depth) {
+                                out.syntax.push(Syntax { range: marker, replace: None });
+                            }
+                        }
+                    }
+                    Tag::Item => {
+                        let marker = list_marker(&text[range.clone()]);
+                        if marker > 0 {
+                            let marker_range = range.start..range.start + marker;
+                            let bullet = matches!(text.as_bytes()[range.start], b'-' | b'*' | b'+');
+                            if bullet {
+                                out.syntax.push(Syntax { range: marker_range.clone(), replace: Some("•") });
+                            }
+                            out.spans.push(Span { range: marker_range, style: Inline::ListMarker });
+                        }
+                    }
+                    _ => {}
+                }
+                stack.push(Open { tag_range: range, children: None, style });
+            }
+            Event::End(_) => {
+                let Some(open) = stack.pop() else { continue };
+                let Some(style) = open.style else { continue };
+                let tag = open.tag_range;
+                // `[](url)` has no children: the whole tag is syntax.
+                let content = open.children.unwrap_or(tag.start..tag.start);
+                if tag.start < content.start {
+                    out.syntax.push(Syntax { range: tag.start..content.start, replace: None });
+                }
+                if content.end < tag.end {
+                    out.syntax.push(Syntax { range: content.end..tag.end, replace: None });
+                }
+                out.spans.push(Span { range: content, style });
+                // Propagate this tag's whole range up as a child of its parent.
+                if let Some(parent) = stack.last_mut() {
+                    let c = parent.children.get_or_insert(tag.clone());
+                    c.start = c.start.min(tag.start);
+                    c.end = c.end.max(tag.end);
+                }
+            }
+            Event::Code(_) => {
+                // Inline code has no children: count the backticks on each side.
+                let ticks = text[range.clone()].bytes().take_while(|b| *b == b'`').count();
+                let inner = range.start + ticks..range.end - ticks;
+                out.syntax.push(Syntax { range: range.start..inner.start, replace: None });
+                out.syntax.push(Syntax { range: inner.end..range.end, replace: None });
+                out.spans.push(Span { range: inner, style: Inline::Code });
+            }
+            _ => {}
+        }
+    }
+
+    out.syntax.sort_by_key(|s| s.range.start);
+    out
+}
+
+fn heading_number(level: HeadingLevel) -> u8 {
+    match level {
+        HeadingLevel::H1 => 1,
+        HeadingLevel::H2 => 2,
+        HeadingLevel::H3 => 3,
+        HeadingLevel::H4 => 4,
+        HeadingLevel::H5 => 5,
+        HeadingLevel::H6 => 6,
+    }
+}
+
+fn is_fence(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("```") || t.starts_with("~~~")
+}
+
+/// The range of the `depth`-th `>` (and one following space) on a line, if present.
+fn quote_marker(text: &str, line: Range<usize>, depth: u8) -> Option<Range<usize>> {
+    let bytes = text.as_bytes();
+    let mut i = line.start;
+    let mut seen = 0;
+    while i < line.end {
+        match bytes[i] {
+            b' ' | b'\t' => i += 1,
+            b'>' => {
+                seen += 1;
+                let start = i;
+                i += 1;
+                if i < line.end && bytes[i] == b' ' {
+                    i += 1;
+                }
+                if seen == depth {
+                    return Some(start..i);
+                }
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Length of a list item's marker and the space after it (`- `, `1. `), or 0.
+fn list_marker(item: &str) -> usize {
+    let b = item.as_bytes();
+    let digits = b.iter().take_while(|c| c.is_ascii_digit()).count();
+    let marker = match b.first() {
+        Some(b'-' | b'*' | b'+') => 1,
+        Some(_) if digits > 0 && matches!(b.get(digits), Some(b'.' | b')')) => digits + 1,
+        _ => return 0,
+    };
+    if b.get(marker) == Some(&b' ') { marker + 1 } else { marker }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hidden(text: &str) -> Vec<&str> {
+        analyze(text).syntax.iter().map(|s| &text[s.range.clone()]).collect()
+    }
+
+    fn styled(text: &str, style: Inline) -> Vec<&str> {
+        analyze(text)
+            .spans
+            .iter()
+            .filter(|s| s.style == style)
+            .map(|s| &text[s.range.clone()])
+            .collect()
+    }
+
+    #[test]
+    fn inline_syntax_is_what_surrounds_the_content() {
+        let t = "a **bold** _it_ ~~gone~~ `code` [link](https://hackmd.io)";
+        assert_eq!(hidden(t), ["**", "**", "_", "_", "~~", "~~", "`", "`", "[", "](https://hackmd.io)"]);
+        assert_eq!(styled(t, Inline::Strong), ["bold"]);
+        assert_eq!(styled(t, Inline::Code), ["code"]);
+        assert_eq!(styled(t, Inline::Link), ["link"]);
+    }
+
+    #[test]
+    fn nested_inline_styles() {
+        let t = "**bold _and italic_**";
+        assert_eq!(hidden(t), ["**", "_", "_", "**"]);
+        assert_eq!(styled(t, Inline::Strong), ["bold _and italic_"]);
+    }
+
+    #[test]
+    fn headings_have_a_level_and_hide_their_hashes() {
+        let t = "# One\ntext\n### Three";
+        let a = analyze(t);
+        let blocks: Vec<_> = a.lines.iter().map(|l| l.block).collect();
+        assert_eq!(blocks, [Block::Heading(1), Block::Paragraph, Block::Heading(3)]);
+        assert_eq!(hidden(t), ["# ", "### "]);
+    }
+
+    #[test]
+    fn fenced_code_lines() {
+        let t = "```js\nlet a = 1;\n```\nafter";
+        let blocks: Vec<_> = analyze(t).lines.iter().map(|l| l.block).collect();
+        assert_eq!(blocks, [Block::Fence, Block::Code, Block::Fence, Block::Paragraph]);
+    }
+
+    #[test]
+    fn quotes_and_lists() {
+        let t = "> quoted\n> > deeper\n\n- item\n1. one";
+        let a = analyze(t);
+        assert_eq!(a.lines[0].quote_depth, 1);
+        assert_eq!(a.lines[1].quote_depth, 2);
+        assert_eq!(hidden(t), ["> ", "> ", "> ", "- "]);
+        assert_eq!(a.syntax.iter().find(|s| s.replace.is_some()).unwrap().replace, Some("•"));
+        assert_eq!(styled(t, Inline::ListMarker), ["- ", "1. "]);
+    }
+
+    #[test]
+    fn cjk_offsets_are_byte_offsets() {
+        let t = "中文**粗體**字";
+        assert_eq!(styled(t, Inline::Strong), ["粗體"]);
+        assert_eq!(hidden(t), ["**", "**"]);
+    }
+}
