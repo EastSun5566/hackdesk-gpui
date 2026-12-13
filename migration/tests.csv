@@ -325,70 +325,70 @@ hackmd-account-and-api,unit,electron/src/main/hackmd-openapi-contract.test.ts,Ha
 hackmd-account-and-api,unit,electron/src/main/hackmd-openapi-contract.test.ts,HackMD OpenAPI contract > fails when comments stop carrying the current anchor,todo,
 hackmd-account-and-api,unit,electron/src/main/hackmd-openapi-contract.test.ts,HackMD OpenAPI contract > fails when a version edit stops taking the base version,todo,
 hackmd-account-and-api,unit,electron/src/main/hackmd-openapi-contract.test.ts,HackMD OpenAPI contract > keeps only the operations HackDesk calls and the schemas they reference,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > names the kind of work in its errors,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > scopes cancellation to the owning window and rejects duplicate active IDs,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > keeps same-document/subframe navigation but cancels a main-frame reload,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > cancels crashed/closed windows and removes lifecycle listeners on disposal,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > honors Retry-After as %s before retrying a rate-limited GET,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not shorten Retry-After to retry ahead of a server hint outside the budget,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > backs off and stops after three server failures, retaining cached data",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > retries a transient network failure,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not retry a permanent %i read failure,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > cancels a backoff immediately without returning offline cached data,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > bounds the whole read, including a stalled fetch",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > lets an upload outlive the ordinary request timeout and sends its bytes only once,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not resend a timed-out upload and reports its uncertain server outcome,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > cancels an in-flight upload without retrying it,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > never retries POST, PATCH, PUT or DELETE failures",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps swagger NoteType fields to NoteSummary,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps swagger Team and User fields,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps OpenAPI folder fields to FolderSummary,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service DTO mapping > normalizes timestamps, nested note responses, and common HackMD errors",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > explains HackMD error bodies without hiding auth and server failures,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps list/get/history requests with auth headers and escaped path segments,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > reports a missing note only for 404, keeping other read failures temporary",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps team note creation body and nested note response,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps full note creation fields and image upload multipart body,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > fetches the note after PATCH returns 202 without a body,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > keeps the ETag from note reads and skips the body on 304,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > fails a conditional read that is not 304 and has no note,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > keeps the ETag from the read after a 202 PATCH,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > restores a personal note from the trash,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > lists the trash newest first with seconds and nullable removal dates,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > lists team trash with an encoded team path,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > reports team trash as admin-only on 403,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > restores notes in one batch and reads a 207 partial result,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not retry a failed batch restore,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > drops cached notes and the restored note after a batch restore,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > lists note comments with their threads, anchors and actors",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > reports comments as unavailable on %i,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > resolves with PUT, reopens with DELETE and reports a conflict",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not retry a failed comment resolution,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > returns the created note from a 207 partial create,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > surfaces the reason from a failed write,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps team PATCH and DELETE requests,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > validates a token without reading the stored token,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps folder list/create/order/update/delete requests,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > returns cached data with an error source when refresh fails,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not share cached account data between service instances,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads ISO timestamps as well as epoch values,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > lists a page of versions with the requested filters,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads a version and its content only when HackMD has it,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > compares a version with the live note,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reports version history as unavailable on %i,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > names the current content as a version, sent once",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reports the conflicts HackMD returns instead of failing,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > names an auto-saved version by sending it as the base,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > edits a named version with PATCH, sent once",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads the version back when the edit answer has no id,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > explains editing a version that has no name, and missing history",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > does not retry a failed version write,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > retries a version read after a transient failure,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > keeps separate fallback values for different history limits,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service fallback cache consistency > invalidates note lists, the document and history after %s",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service fallback cache consistency > invalidates team note lists, the team document and history after a team update",todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > does not let a late list response %s restore stale data,todo,
-hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > does not cache a response from the previous credentials after the cache is cleared,todo,
+hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > names the kind of work in its errors,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
+hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > scopes cancellation to the owning window and rejects duplicate active IDs,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
+hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > keeps same-document/subframe navigation but cancels a main-frame reload,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
+hackmd-account-and-api,unit,electron/src/main/hackmd-requests.test.ts,HackMD request ownership > cancels crashed/closed windows and removes lifecycle listeners on disposal,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > honors Retry-After as %s before retrying a rate-limited GET,done,crates/hackmd/src/service/tests.rs::retry_after_is_honored_as_seconds_or_an_http_date
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not shorten Retry-After to retry ahead of a server hint outside the budget,done,crates/hackmd/src/service/tests.rs::a_retry_after_beyond_the_budget_is_not_shortened
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > backs off and stops after three server failures, retaining cached data",done,crates/hackmd/src/service/tests.rs::reads_back_off_and_stop_after_three_server_failures
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > retries a transient network failure,done,crates/hackmd/src/service/tests.rs::a_network_failure_is_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not retry a permanent %i read failure,done,crates/hackmd/src/service/tests.rs::permanent_read_failures_are_not_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > cancels a backoff immediately without returning offline cached data,done,crates/hackmd/src/service/tests.rs::dropping_a_read_cancels_its_backoff
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > bounds the whole read, including a stalled fetch",done,crates/hackmd/src/service/tests.rs::the_read_budget_bounds_a_stalled_request
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > lets an upload outlive the ordinary request timeout and sends its bytes only once,done,crates/hackmd/src/service/tests.rs::an_upload_may_outlive_the_ordinary_timeout
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > does not resend a timed-out upload and reports its uncertain server outcome,done,crates/hackmd/src/service/tests.rs::a_timed_out_upload_is_not_resent
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,bounded HackMD requests > cancels an in-flight upload without retrying it,done,crates/hackmd/src/service/tests.rs::dropping_an_upload_cancels_it_without_a_retry
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"bounded HackMD requests > never retries POST, PATCH, PUT or DELETE failures",done,crates/hackmd/src/service/tests.rs::writes_are_never_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps swagger NoteType fields to NoteSummary,done,crates/hackmd/src/service/tests.rs::note_fields_are_mapped
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps swagger Team and User fields,done,crates/hackmd/src/service/tests.rs::team_and_user_fields_are_mapped
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > maps OpenAPI folder fields to FolderSummary,done,crates/hackmd/src/service/tests.rs::folder_fields_are_mapped
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service DTO mapping > normalizes timestamps, nested note responses, and common HackMD errors",done,crates/hackmd/src/service/tests.rs::timestamps_wrapped_notes_and_common_errors_are_read
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service DTO mapping > explains HackMD error bodies without hiding auth and server failures,done,crates/hackmd/src/service/tests.rs::error_bodies_are_explained_except_for_sign_in_and_server_failures
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps list/get/history requests with auth headers and escaped path segments,done,crates/hackmd/src/service/tests.rs::reads_send_the_token_and_escape_path_segments
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > reports a missing note only for 404, keeping other read failures temporary",done,crates/hackmd/src/service/tests.rs::only_a_404_reports_a_missing_note
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps team note creation body and nested note response,done,crates/hackmd/src/service/tests.rs::a_team_note_is_created_from_a_wrapped_response
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps full note creation fields and image upload multipart body,done,crates/hackmd/src/service/tests.rs::every_note_field_is_sent_and_images_go_as_multipart
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > fetches the note after PATCH returns 202 without a body,done,crates/hackmd/src/service/tests.rs::a_bodiless_202_save_reads_the_note_again
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > keeps the ETag from note reads and skips the body on 304,done,crates/hackmd/src/service/tests.rs::reads_keep_the_etag_and_a_304_has_no_note
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > fails a conditional read that is not 304 and has no note,done,crates/hackmd/src/service/tests.rs::a_conditional_read_without_a_note_fails
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > keeps the ETag from the read after a 202 PATCH,done,crates/hackmd/src/service/tests.rs::a_202_save_keeps_the_etag_of_the_read
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > restores a personal note from the trash,done,crates/hackmd/src/service/tests.rs::a_personal_note_is_restored_from_the_trash
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > lists the trash newest first with seconds and nullable removal dates,done,crates/hackmd/src/service/tests.rs::the_trash_lists_newest_first
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > lists team trash with an encoded team path,done,crates/hackmd/src/service/tests.rs::team_trash_escapes_the_team_path
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > reports team trash as admin-only on 403,done,crates/hackmd/src/service/tests.rs::team_trash_is_admin_only
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > restores notes in one batch and reads a 207 partial result,done,crates/hackmd/src/service/tests.rs::a_batch_restore_reads_a_partial_result
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not retry a failed batch restore,done,crates/hackmd/src/service/tests.rs::a_failed_batch_restore_is_not_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > drops cached notes and the restored note after a batch restore,done,crates/hackmd/src/service/tests.rs::a_batch_restore_drops_the_cached_list_and_note
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > lists note comments with their threads, anchors and actors",done,crates/hackmd/src/service/tests.rs::comments_come_with_threads_anchors_and_actors
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > reports comments as unavailable on %i,done,crates/hackmd/src/service/tests.rs::comments_are_unavailable_on_403_or_404
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service request mapping > resolves with PUT, reopens with DELETE and reports a conflict",done,crates/hackmd/src/service/tests.rs::threads_resolve_with_put_and_reopen_with_delete
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not retry a failed comment resolution,done,crates/hackmd/src/service/tests.rs::a_failed_resolution_is_not_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > returns the created note from a 207 partial create,done,crates/hackmd/src/service/tests.rs::a_207_create_returns_the_note
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > surfaces the reason from a failed write,done,crates/hackmd/src/service/tests.rs::a_failed_write_explains_why
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps team PATCH and DELETE requests,done,crates/hackmd/src/service/tests.rs::team_notes_are_saved_and_deleted_under_the_team
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > validates a token without reading the stored token,done,crates/hackmd/src/service/tests.rs::a_pasted_token_is_checked_without_the_stored_one
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > maps folder list/create/order/update/delete requests,done,crates/hackmd/src/service/tests.rs::folders_are_listed_created_ordered_updated_and_deleted
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > returns cached data with an error source when refresh fails,done,crates/hackmd/src/cache.rs::a_failed_read_returns_the_last_value
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service request mapping > does not share cached account data between service instances,done,crates/hackmd/src/service/tests.rs::accounts_do_not_share_cached_data
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads ISO timestamps as well as epoch values,done,crates/hackmd/src/service/tests.rs::iso_times_and_epoch_values_are_read
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > lists a page of versions with the requested filters,done,crates/hackmd/src/service/tests.rs::versions_are_listed_with_the_requested_filters
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads a version and its content only when HackMD has it,done,crates/hackmd/src/service/tests.rs::a_version_has_content_only_when_hackmd_keeps_it
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > compares a version with the live note,done,crates/hackmd/src/service/tests.rs::a_version_is_compared_with_the_live_note
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reports version history as unavailable on %i,done,crates/hackmd/src/service/tests.rs::version_history_is_unavailable_on_403_or_404
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > names the current content as a version, sent once",done,crates/hackmd/src/service/tests.rs::the_current_content_is_named_as_a_version
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reports the conflicts HackMD returns instead of failing,done,crates/hackmd/src/service/tests.rs::naming_conflicts_are_results_not_errors
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > names an auto-saved version by sending it as the base,done,crates/hackmd/src/service/tests.rs::an_auto_saved_version_is_named_through_its_base
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > edits a named version with PATCH, sent once",done,crates/hackmd/src/service/tests.rs::a_named_version_is_edited_with_patch
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > reads the version back when the edit answer has no id,done,crates/hackmd/src/service/tests.rs::an_edit_without_an_id_reads_the_version_back
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service note versions > explains editing a version that has no name, and missing history",done,crates/hackmd/src/service/tests.rs::editing_an_unnamed_version_and_missing_history_are_explained
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > does not retry a failed version write,done,crates/hackmd/src/service/tests.rs::a_failed_version_write_is_not_retried
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service note versions > retries a version read after a transient failure,done,crates/hackmd/src/service/tests.rs::a_version_read_is_retried_after_a_transient_failure
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > keeps separate fallback values for different history limits,done,crates/hackmd/src/service/tests.rs::each_history_limit_has_its_own_fallback
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service fallback cache consistency > invalidates note lists, the document and history after %s",done,crates/hackmd/src/service/tests.rs::saving_or_deleting_a_note_drops_its_lists_document_and_history
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,"hackmd-service fallback cache consistency > invalidates team note lists, the team document and history after a team update",done,crates/hackmd/src/service/tests.rs::a_team_save_drops_the_team_list_document_and_history
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > does not let a late list response %s restore stale data,done,crates/hackmd/src/service/tests.rs::a_late_list_response_does_not_bring_back_stale_data
+hackmd-account-and-api,unit,electron/src/main/hackmd-service.test.ts,hackmd-service fallback cache consistency > does not cache a response from the previous credentials after the cache is cleared,done,crates/hackmd/src/service/tests.rs::a_response_for_old_credentials_is_not_cached_after_clearing
 electron-plumbing,unit,electron/src/main/ipc-handlers.test.ts,registerIpcHandlers > rejects an untrusted sender before invoking a privileged handler,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/ipc-handlers.test.ts,registerIpcHandlers > streams AI turn deltas to the requesting window and cancels only its own turn,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/ipc-handlers.test.ts,registerIpcHandlers > validates questions about notes and streams their answers to the asking window,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
@@ -459,10 +459,10 @@ electron-plumbing,unit,electron/src/main/ipc-validation.test.ts,IPC runtime vali
 electron-plumbing,unit,electron/src/main/ipc-validation.test.ts,IPC runtime validation > rejects unsafe theme font stacks in settings updates,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/ipc-validation.test.ts,IPC runtime validation > rejects invalid theme font sizes in settings updates: %j,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
 electron-plumbing,unit,electron/src/main/ipc-validation.test.ts,IPC runtime validation > rejects unsafe native file and image upload shapes,dropped,"Electron IPC, preload and renderer loading; a native app is one process"
-hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > uses the Secret Service on %s,todo,
-hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > leaves Chromium's choice on %s,todo,
-hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > keeps an explicit --password-store,todo,
-hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > does nothing on %s,todo,
+hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > uses the Secret Service on %s,dropped,Chromium's --password-store switch; the native app talks to the Secret Service directly
+hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > leaves Chromium's choice on %s,dropped,Chromium's --password-store switch; the native app talks to the Secret Service directly
+hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > keeps an explicit --password-store,dropped,Chromium's --password-store switch; the native app talks to the Secret Service directly
+hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > does nothing on %s,dropped,Chromium's --password-store switch; the native app talks to the Secret Service directly
 local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans markdown notes, ignores hidden metadata, and rebuilds a manifest",done,crates/vault/src/service/tests.rs::a_scan_lists_notes_skips_metadata_and_writes_the_manifest
 local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans with filesystem calls per folder and note, not per file or path segment",done,crates/vault/src/service/tests.rs::a_scan_makes_calls_per_folder_and_note_not_per_file_or_segment
 local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > skips notes whose folder is swapped for a symlink after the folder was checked,done,crates/vault/src/service/tests.rs::notes_in_a_folder_swapped_for_a_link_mid_scan_are_not_read
@@ -1147,24 +1147,24 @@ note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,"hackmd folder dnd helpers >
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > moves a folder inside another one dropped on its middle,todo,
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > places a folder before or after another by the edge it is dropped on,todo,
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > refuses pointer drops on the folder itself or inside its own subfolders,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > builds nested folders from parentId and assigns notes only to the leaf folder,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > falls back missing parents to root folders,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > places notes without folders at the root without a visible folder label,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > keeps API folders even when they have no notes,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > treats folderPaths as one ancestry path instead of multiple folder memberships,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > sorts folders by name and notes by updated time descending,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > sorts folders by HackMD folder order before falling back to names,todo,
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > builds nested folders from parentId and assigns notes only to the leaf folder,done,crates/hackmd/src/folders.rs::nested_folders_hold_notes_only_in_the_leaf
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > falls back missing parents to root folders,done,crates/hackmd/src/folders.rs::folders_with_unknown_parents_become_top_level
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > places notes without folders at the root without a visible folder label,done,crates/hackmd/src/folders.rs::notes_outside_folders_have_no_label
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > keeps API folders even when they have no notes,done,crates/hackmd/src/folders.rs::empty_folders_are_kept
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > treats folderPaths as one ancestry path instead of multiple folder memberships,done,crates/hackmd/src/folders.rs::a_folder_path_is_one_ancestry_not_many_folders
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > sorts folders by name and notes by updated time descending,done,crates/hackmd/src/folders.rs::folders_sort_by_name_and_notes_newest_first
+hackmd-account-and-api,unit,src/lib/hackmd-folders.test.ts,buildHackmdFolderTree > sorts folders by HackMD folder order before falling back to names,done,crates/hackmd/src/folders.rs::hackmd_folder_order_comes_before_names
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,note dnd helpers > builds and parses note drag IDs,todo,
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,note dnd helpers > builds a move operation for concrete folder drops,todo,
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,note dnd helpers > marks same-folder drops unchanged,todo,
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,note dnd helpers > builds a root move operation with null target folder id,todo,
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,note dnd helpers > marks root-to-root drops unchanged,todo,
 note-actions,unit,src/lib/hackmd-note-dnd.test.ts,"note dnd helpers > rejects unfiled, unknown, and non-note drops",todo,
-hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > uses a verified HackMD publish link for team notes,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > forces edit mode from publish links without duplicating edit suffixes,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > rejects non-HackMD publish links,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-requests.test.ts,renderer request cancellation > sends only a request ID across the bridge and restores IPC cancellation errors,todo,
-hackmd-account-and-api,unit,src/lib/hackmd-requests.test.ts,renderer request cancellation > does not invoke an already cancelled request or leave a settled abort listener,todo,
+hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > uses a verified HackMD publish link for team notes,done,crates/hackmd/src/path.rs::team_notes_use_their_hackmd_publish_link
+hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > forces edit mode from publish links without duplicating edit suffixes,done,crates/hackmd/src/path.rs::edit_paths_add_one_edit_suffix
+hackmd-account-and-api,unit,src/lib/hackmd-path.test.ts,HackMD path helpers > rejects non-HackMD publish links,done,crates/hackmd/src/path.rs::links_outside_hackmd_are_ignored
+hackmd-account-and-api,unit,src/lib/hackmd-requests.test.ts,renderer request cancellation > sends only a request ID across the bridge and restores IPC cancellation errors,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
+hackmd-account-and-api,unit,src/lib/hackmd-requests.test.ts,renderer request cancellation > does not invoke an already cancelled request or leave a settled abort listener,dropped,"Request ids and per-window cancellation over IPC; in GPUI, dropping a request's future cancels it"
 note-actions,unit,src/lib/history-dismissals.test.ts,history dismissals > hides removed notes per account until they are opened again,todo,
 note-actions,unit,src/lib/history-dismissals.test.ts,history dismissals > ignores a damaged list,todo,
 navigation-and-shortcuts,unit,src/lib/input-modality.test.ts,input modality > follows the last pointer press or key press,todo,

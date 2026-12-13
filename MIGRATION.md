@@ -48,7 +48,7 @@ From HackDesk `41fc9c0`.
 | dictation | 3 | 17 | 0 | 0 | 20 |
 | editor-preview | 3 | 138 | 0 | 0 | 141 |
 | slides-and-books | 4 | 37 | 0 | 0 | 41 |
-| hackmd-account-and-api | 3 | 140 | 0 | 0 | 143 |
+| hackmd-account-and-api | 3 | 140 | 70 | 10 | 63 |
 | saving-and-recovery | 25 | 94 | 0 | 0 | 119 |
 | local-vault | 7 | 120 | 54 | 0 | 73 |
 | search | 2 | 41 | 0 | 0 | 43 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 132 | 179 | 2319 |
+| **Total** | 138 | 2492 | 202 | 189 | 2239 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -111,3 +111,14 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
   - The folder walk runs on one thread; note reads still run 16 at a time, as in HackDesk.
   - The crate does not log failed background scans. The watcher passes each scan result to its
     caller, which decides what to show or log.
+- **`hackmd`**
+  - The client is async and tied to no runtime. A request is cancelled by dropping its future,
+    which replaces `AbortSignal` and the per-window request ids.
+  - Every transport failure counts as a network failure, so reads retry it. HackDesk retries only
+    `fetch`'s `TypeError` and passes other errors through; `fetch` throws `TypeError` for network
+    failures, so the two match in practice.
+  - Personal and team calls share one method that takes `team: Option<&str>`. Team paths are
+    trimmed for writes as well as reads.
+  - An ISO time without a zone reads as UTC; JavaScript reads it as local time. HackMD sends `Z`.
+  - Not ported yet: the OpenAPI contract check (an xtask later) and the disk cache under the
+    fallback values (with `search`, through the `Durable` trait).
