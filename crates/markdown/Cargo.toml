@@ -8,3 +8,7 @@ publish = false
 
 [dependencies]
 pulldown-cmark = { version = "0.13", default-features = false }
+# Lookbehind and back-references, which HackMD's syntax rules use and the `regex` crate lacks.
+fancy-regex = "0.16"
+# GitHub's emoji shortcodes (gemoji), the names hackmd.io accepts in `:smile:`.
+emojis = "0.7"

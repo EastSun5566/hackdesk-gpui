@@ -16,6 +16,7 @@
 //! between the tag's own range and the range of its children is syntax.
 
 pub mod display;
+pub mod hfm;
 
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::ops::Range;

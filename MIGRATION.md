@@ -46,7 +46,7 @@ From HackDesk `41fc9c0`.
 | editor-input | 4 | 131 | 0 | 0 | 135 |
 | editor-ai | 5 | 82 | 0 | 0 | 87 |
 | dictation | 3 | 17 | 0 | 0 | 20 |
-| editor-preview | 3 | 138 | 0 | 0 | 141 |
+| editor-preview | 3 | 138 | 39 | 1 | 101 |
 | slides-and-books | 4 | 37 | 0 | 0 | 41 |
 | hackmd-account-and-api | 3 | 140 | 70 | 10 | 63 |
 | saving-and-recovery | 25 | 94 | 0 | 0 | 119 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 248 | 189 | 2193 |
+| **Total** | 138 | 2492 | 287 | 190 | 2153 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -138,3 +138,14 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
     back-reference and a look-behind there, which Rust's `regex` crate does not support.
   - Not ported yet: the `useNoteTextSearch` hook (typing pauses, stale results) and the offline
     search E2E tests, which belong to `app`.
+- **`markdown`**
+  - HackMD's syntax rules (`hfm`) use `fancy-regex`, which supports the look-behind and
+    back-references they need. JavaScript's `\b` and `\w` are written as ASCII classes, which is
+    what they mean in JavaScript.
+  - Ranges are byte offsets into the line, not UTF-16 offsets.
+  - CodeMirror class names are enums: `MarkKind`, `LineKind` and `BlockKind`. Block line numbers
+    count from 1, as before.
+  - An image is only its source, alt, title and size. Where it sits on the line belongs to the
+    editor, which knows the line.
+  - Emoji shortcodes come from the `emojis` crate (GitHub's gemoji list), as the `gemoji` package gives
+    them in HackDesk. The two lists may differ by a few recent names.
