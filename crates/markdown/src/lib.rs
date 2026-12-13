@@ -23,8 +23,11 @@ pub mod lists;
 pub mod panels;
 pub mod tables;
 
+use hfm::{HiddenWidget, LineDecorations, MarkKind};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
+use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// What kind of block a source line belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -56,6 +59,8 @@ pub enum Inline {
     Link,
     /// A list marker such as `-` or `1.`; drawn in the accent colour, never hidden.
     ListMarker,
+    /// HackMD's own marks, like `==mark==` or `<kbd>`.
+    Hfm(MarkKind),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,7 +159,28 @@ struct Open {
     style: Option<Inline>,
 }
 
+/// HackMD's decorations of the lines seen in the last analysis, by line text. An edit changes
+/// few lines, so the next analysis finds most of them here. HackDesk's `hfm-document-index.ts`
+/// caches the same way.
+#[derive(Default)]
+pub struct LineCache {
+    lines: HashMap<String, Rc<LineDecorations>>,
+    hits: usize,
+}
+
+impl LineCache {
+    /// Lines found in the cache instead of being recognized again, since it was made.
+    pub fn hits(&self) -> usize {
+        self.hits
+    }
+}
+
 pub fn analyze(text: &str) -> Analysis {
+    analyze_cached(text, &mut LineCache::default())
+}
+
+/// `analyze`, reusing HackMD's decorations of lines that did not change since the last call.
+pub fn analyze_cached(text: &str, cache: &mut LineCache) -> Analysis {
     let line_ranges = line_ranges(text);
     let mut out = Analysis { lines: vec![LineInfo::default(); line_ranges.len()], ..Default::default() };
     let line_of = |offset: usize| line_ranges.partition_point(|r| r.end < offset);
@@ -303,10 +329,67 @@ pub fn analyze(text: &str) -> Analysis {
         }
     }
 
+    hackmd_syntax(text, &line_ranges, cache, &mut out);
     out.syntax.sort_by_key(|s| s.range.start);
     out.line_spans = index_by_line(&line_ranges, out.spans.iter().map(|s| &s.range));
     out.line_syntax = index_by_line(&line_ranges, out.syntax.iter().map(|s| &s.range));
     out
+}
+
+/// Adds HackMD's own syntax, line by line: its marks as spans, its delimiters as syntax, and
+/// emoji shortcodes as syntax shown as the emoji. Code lines are left alone, except a fence's
+/// options.
+fn hackmd_syntax(text: &str, line_ranges: &[Range<usize>], cache: &mut LineCache, out: &mut Analysis) {
+    // Lines not seen in this text drop out of the cache.
+    let mut old = std::mem::take(&mut cache.lines);
+    for (n, line) in line_ranges.iter().enumerate() {
+        let block = out.lines[n].block;
+        if block == Block::Code {
+            continue;
+        }
+        let source = &text[line.clone()];
+        let found = match cache.lines.get(source) {
+            Some(found) => {
+                cache.hits += 1;
+                found.clone()
+            }
+            None => {
+                let found = match old.remove(source) {
+                    Some(found) => {
+                        cache.hits += 1;
+                        found
+                    }
+                    None => Rc::new(hfm::line_decorations(source)),
+                };
+                cache.lines.insert(source.to_owned(), found.clone());
+                found
+            }
+        };
+        let at = |r: &Range<usize>| line.start + r.start..line.start + r.end;
+        for mark in &found.marks {
+            if block == Block::Fence && mark.kind != MarkKind::FenceMeta {
+                continue;
+            }
+            if mark.kind == MarkKind::Emoji {
+                let name = &source[mark.range.start + 1..mark.range.end - 1];
+                if let Some(emoji) = emojis::get_by_shortcode(name) {
+                    out.syntax.push(Syntax { range: at(&mark.range), replace: Some(emoji.as_str()) });
+                }
+                continue;
+            }
+            out.spans.push(Span { range: at(&mark.range), style: Inline::Hfm(mark.kind) });
+        }
+        if block == Block::Fence {
+            continue;
+        }
+        for hidden in &found.hidden {
+            let replace = hidden.widget.map(|w| match w {
+                HiddenWidget::LineBreak => "↵",
+                HiddenWidget::Disclosure => "▸ ",
+            });
+            out.syntax.push(Syntax { range: at(&hidden.range), replace });
+        }
+    }
 }
 
 fn heading_number(level: HeadingLevel) -> u8 {
@@ -439,5 +522,22 @@ mod tests {
         let t = "中文**粗體**字";
         assert_eq!(styled(t, Inline::Strong), ["粗體"]);
         assert_eq!(hidden(t), ["**", "**"]);
+    }
+
+    #[test]
+    fn the_line_cache_reuses_unchanged_lines_and_answers_the_same() {
+        let before = "==a==\n:tada:\n\n==a==\nplain";
+        let after = "==a==\n:tada: x\n\n==a==\nplain";
+        let mut cache = LineCache::default();
+        analyze_cached(before, &mut cache);
+        let hits = cache.hits();
+        let cached = analyze_cached(after, &mut cache);
+        // Four of five lines are unchanged.
+        assert_eq!(cache.hits() - hits, 4);
+        let fresh = analyze(after);
+        assert_eq!(cached.spans, fresh.spans);
+        assert_eq!(cached.syntax, fresh.syntax);
+        // The changed line's old decorations are gone.
+        assert!(!cache.lines.contains_key(":tada:"));
     }
 }

@@ -49,9 +49,16 @@ fn analysis_alone() {
     let sample = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/sample.md")).unwrap();
     for copies in [100, 1000] {
         let text = sample.repeat(copies);
+        let mut cache = hackdesk_gpui::markdown::LineCache::default();
         let start = Instant::now();
-        let analysis = hackdesk_gpui::markdown::analyze(&text);
+        let analysis = hackdesk_gpui::markdown::analyze_cached(&text, &mut cache);
         let parse = start.elapsed();
+        // After an edit, only the changed line is recognized again. (The sample repeats, so even
+        // the first analysis reuses lines; a note of distinct lines takes longer to open.)
+        let edited = format!("a{text}");
+        let start = Instant::now();
+        hackdesk_gpui::markdown::analyze_cached(&edited, &mut cache);
+        println!("{} lines: analyze again after an edit {:?}", text.lines().count(), start.elapsed());
         let ranges = hackdesk_gpui::markdown::line_ranges(&text);
         let start = Instant::now();
         for (n, r) in ranges.iter().enumerate() {

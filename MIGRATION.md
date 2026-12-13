@@ -154,6 +154,11 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
   - Code language names come from a table generated from `@codemirror/language-data`
     (`xtask/scripts/code-languages.mjs`), so labels match. Highlighting is not ported yet.
   - Image sizes are computed by `image_box` instead of being set on an `<img>` element.
+  - The editor draws HackMD's inline marks with HackDesk's theme, except what a run of one
+    size cannot show: sub- and superscript and `<small>` are plain text, and `||spoiler||` is
+    blacked out rather than blurred. Emoji shortcodes show the emoji away from the cursor.
+  - `analyze_cached` keeps each line's HackMD decorations by line text, like
+    `hfm-document-index.ts`, so an edit recognizes only the lines it changed.
 - **`document`**
   - Completions are plain data: a source returns options, and each option works out its edit
     from the document when it is chosen. The editor draws the list and calls `apply`.

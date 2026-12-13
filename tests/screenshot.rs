@@ -37,5 +37,7 @@ fn screenshots() {
     shoot("cursor-in-heading", "Lists");
     shoot("cursor-in-cjk", "這是一段中文");
     shoot("cursor-in-mermaid", "  A[打開筆記]");
+    shoot("hackmd-marks-hidden", "A paragraph with");
+    shoot("hackmd-marks-active", "Marks:");
     shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
 }

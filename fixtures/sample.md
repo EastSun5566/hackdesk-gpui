@@ -10,6 +10,13 @@ A paragraph with **bold**, *italic*, ~~strike~~, `inline code`, and a [link](htt
 1. One
 2. Two
 
+## HackMD syntax
+
+Marks: ==highlighted==, ++inserted++, H~2~O, <kbd>Ctrl</kbd> + <kbd>S</kbd>, a footnote[^1], and :tada: :smile:.
+A spoiler: ||the butler did it||. A bare link: https://hackmd.io, then a break<br>here.
+
+[^1]: The footnote's text.
+
 ## 中文與 Emoji
 
 這是一段中文，包含**粗體**與 `程式碼`，還有 emoji 🙂。

@@ -134,6 +134,10 @@ impl Theme {
     fn selection() -> Hsla {
         gpui::rgba(0x0969da33).into()
     }
+    /// `==mark==`, a highlighter yellow.
+    fn highlight() -> Hsla {
+        rgb(0xfff3a3).into()
+    }
 
     fn sans() -> &'static str {
         if cfg!(target_os = "macos") { ".SystemUIFont" } else { "Inter" }
@@ -178,6 +182,8 @@ pub struct Editor {
     menu: Option<Menu>,
     /// What completions read from the app: notes, tags, the user's name, the time.
     host: Box<dyn Host>,
+    /// HackMD's decorations of each line, kept between edits.
+    lines: markdown::LineCache,
 }
 
 /// The host of a lone editor: it knows only the local time.
@@ -216,7 +222,8 @@ impl Heights {
 
 impl Editor {
     pub fn new(text: String, path: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
-        let analysis = markdown::analyze(&text);
+        let mut lines = markdown::LineCache::default();
+        let analysis = markdown::analyze_cached(&text, &mut lines);
         let mut doc = Document::new(text);
         doc.move_to(markdown::index::initial_cursor(&doc.text), false);
         Self {
@@ -232,6 +239,7 @@ impl Editor {
             heights: RefCell::default(),
             menu: None,
             host: Box::new(LocalHost),
+            lines,
         }
     }
 
@@ -248,7 +256,7 @@ impl Editor {
     /// Call after the text changed. Closes the completion menu; typing reopens it after.
     fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
-        self.analysis = markdown::analyze(&self.doc.text);
+        self.analysis = markdown::analyze_cached(&self.doc.text, &mut self.lines);
         // Forget pictures of blocks that are gone or changed.
         let blocks = &self.analysis.blocks;
         self.pictures
@@ -963,7 +971,10 @@ fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
     if style.emphasis {
         f.style = FontStyle::Italic;
     }
-    let color = if style.syntax || block == Block::Fence {
+    let color = if style.spoiler {
+        // Text and background alike: blacked out.
+        Theme::text()
+    } else if style.syntax || style.muted || block == Block::Fence {
         Theme::muted()
     } else if style.link || style.marker {
         Theme::accent()
@@ -974,10 +985,16 @@ fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
         len,
         font: f,
         color,
-        background_color: (style.code && block != Block::Code).then(Theme::code_background),
-        underline: style.link.then(|| UnderlineStyle {
+        background_color: if style.spoiler {
+            Some(Theme::text())
+        } else if style.highlight {
+            Some(Theme::highlight())
+        } else {
+            (style.code && block != Block::Code).then(Theme::code_background)
+        },
+        underline: (style.link || style.underline).then(|| UnderlineStyle {
             thickness: px(1.),
-            color: Some(Theme::accent()),
+            color: Some(if style.link || style.marker { Theme::accent() } else { Theme::text() }),
             wavy: false,
         }),
         strikethrough: style

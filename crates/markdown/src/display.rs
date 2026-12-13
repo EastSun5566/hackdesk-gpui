@@ -12,6 +12,7 @@
 //!
 //! All offsets here are byte offsets relative to the start of the line.
 
+use crate::hfm::MarkKind;
 use crate::{Analysis, Inline, LineInfo};
 use std::ops::Range;
 
@@ -26,6 +27,14 @@ pub struct Style {
     pub marker: bool,
     /// Markdown punctuation shown on the active line.
     pub syntax: bool,
+    /// `==mark==`: a highlighter's background.
+    pub highlight: bool,
+    /// `++insert++`, `<u>`.
+    pub underline: bool,
+    /// Text that is metadata rather than content: raw HTML tags, fence and container options.
+    pub muted: bool,
+    /// `||spoiler||` away from the cursor: blacked out, as hackmd.io does.
+    pub spoiler: bool,
 }
 
 /// A stretch of the source and the display text it became. Kept text has equal lengths, hidden
@@ -102,7 +111,7 @@ impl DisplayLine {
                     for b in
                         cuts.iter().copied().filter(|c| *c > range.start && *c < range.end).chain([range.end])
                     {
-                        let mut style = style_at(&spans, a);
+                        let mut style = style_at(&spans, a, active);
                         style.syntax = syntax;
                         out.push(&text[a..b], style);
                         a = b;
@@ -163,7 +172,7 @@ impl Piece {
     }
 }
 
-fn style_at(spans: &[(Range<usize>, Inline)], at: usize) -> Style {
+fn style_at(spans: &[(Range<usize>, Inline)], at: usize, active: bool) -> Style {
     let mut s = Style::default();
     for (_, inline) in spans.iter().filter(|(r, _)| r.contains(&at)) {
         match inline {
@@ -173,9 +182,31 @@ fn style_at(spans: &[(Range<usize>, Inline)], at: usize) -> Style {
             Inline::Code => s.code = true,
             Inline::Link => s.link = true,
             Inline::ListMarker => s.marker = true,
+            Inline::Hfm(kind) => apply_mark(&mut s, *kind, active),
         }
     }
     s
+}
+
+/// How a HackMD mark looks, following HackDesk's editor theme. Size and baseline changes
+/// (sub- and superscript, `<small>`) are left out: a line is shaped at one size.
+fn apply_mark(s: &mut Style, kind: MarkKind, active: bool) {
+    use MarkKind::*;
+    match kind {
+        Mark => s.highlight = true,
+        Insert | HtmlU => s.underline = true,
+        Strong | HtmlSummary => s.strong = true,
+        Emphasis => s.emphasis = true,
+        Strike => s.strikethrough = true,
+        HtmlKbd => s.code = true,
+        RawHtml => (s.code, s.muted) = (true, true),
+        InlineMath => (s.marker, s.emphasis, s.underline) = (true, true, true),
+        Ruby | FootnoteRef | FootnoteDef | AbbrDef | ReferenceDef | ReferenceLink | InlineFootnote
+        | Autolink | DefinitionLine => s.marker = true,
+        FenceMeta | ContainerMeta => (s.muted, s.emphasis) = (true, true),
+        InlineSpoiler => s.spoiler = !active,
+        Subscript | Superscript | Emoji | HtmlAbbr | HtmlQ | HtmlSmall | HtmlSpan => {}
+    }
 }
 
 #[cfg(test)]
@@ -243,5 +274,68 @@ mod tests {
         let d = line("**a** _b_ `c` [d](e) ~~f~~", 0, false);
         assert_eq!(d.text, "a b c d f");
         assert_eq!(d.runs.iter().map(|(l, _)| l).sum::<usize>(), d.text.len());
+    }
+
+    /// The style of the display text that `needle` is part of.
+    fn style_of(d: &DisplayLine, needle: &str) -> Style {
+        let at = d.text.find(needle).expect("needle is drawn");
+        let mut end = 0;
+        d.runs
+            .iter()
+            .find(|(len, _)| {
+                end += len;
+                end > at
+            })
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn hackmd_delimiters_hide_away_from_the_cursor() {
+        let text = "==hi== ++in++ <kbd>K</kbd> a<br>b";
+        let d = line(text, 0, false);
+        assert_eq!(d.text, "hi in K a↵b");
+        assert!(style_of(&d, "hi").highlight);
+        assert!(style_of(&d, "in").underline);
+        assert!(style_of(&d, "K").code);
+        let d = line(text, 0, true);
+        assert_eq!(d.text, text);
+        assert!(style_of(&d, "<kbd>").muted);
+    }
+
+    #[test]
+    fn emoji_shortcodes_show_the_emoji_away_from_the_cursor() {
+        let d = line("so :tada: at 10:30:45", 0, false);
+        assert_eq!(d.text, "so 🎉 at 10:30:45");
+        assert_eq!(d.to_source(d.text.find(" at").unwrap()), 9);
+        assert_eq!(line("so :tada:", 0, true).text, "so :tada:");
+    }
+
+    #[test]
+    fn a_spoiler_is_blacked_out_until_its_line_is_active() {
+        assert!(style_of(&line("a ||secret||", 0, false), "secret").spoiler);
+        assert!(!style_of(&line("a ||secret||", 0, true), "secret").spoiler);
+    }
+
+    #[test]
+    fn hackmd_marks_take_the_theme_colours() {
+        let d = line("see https://hackmd.io and $x$", 0, false);
+        assert!(style_of(&d, "https").marker);
+        assert!(!style_of(&d, "https").link);
+        let math = style_of(&d, "x");
+        assert!(math.marker && math.emphasis && math.underline);
+    }
+
+    #[test]
+    fn code_keeps_its_text_but_a_fence_shows_its_options() {
+        let text = "```js {title=\"a\"}\n==x== :tada:\n```";
+        let code = line(text, 1, false);
+        assert_eq!(code.text, "==x== :tada:");
+        assert!(!style_of(&code, "x").highlight);
+        let fence = line(text, 0, true);
+        let meta = style_of(&fence, "{title");
+        assert!(meta.muted && meta.emphasis);
+        // Other marks on a fence line are not drawn: the info string is not Markdown.
+        assert_eq!(line("```js :tada:\n```", 0, false).text, "```js :tada:");
     }
 }
