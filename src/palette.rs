@@ -13,10 +13,11 @@
 
 use crate::editor::Theme;
 use crate::search::fuzzy::{FuzzySearch, SearchFields};
+use crate::text_field::{TextField, TextFieldEvent};
 use crate::vault::Snapshot;
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, KeyDownEvent, MouseButton,
-    Render, SharedString, Window, actions, div, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
+    SharedString, Subscription, Window, actions, div, prelude::*, px,
 };
 
 actions!(palette, [SelectPrevious, SelectNext, Choose, Dismiss]);
@@ -49,6 +50,7 @@ pub enum Command {
     CloseTab,
     NextTab,
     PreviousTab,
+    OpenSettings,
 }
 
 struct CommandInfo {
@@ -96,6 +98,13 @@ const COMMANDS: &[CommandInfo] = &[
         description: "Switch to the previous tab.",
         keywords: &["tabs", "switch"],
         shortcut: "⌃⇧Tab",
+    },
+    CommandInfo {
+        command: Command::OpenSettings,
+        label: "Open Settings",
+        description: "Manage the HackDesk title, appearance, and HackMD API token.",
+        keywords: &["preferences", "token", "appearance", "theme"],
+        shortcut: "⌘,",
     },
 ];
 
@@ -186,6 +195,13 @@ fn commands(query: &str) -> Vec<Item> {
         .collect()
 }
 
+fn placeholder(mode: Mode) -> &'static str {
+    match mode {
+        Mode::QuickOpen => "Search notes and folders…",
+        Mode::Commands => "Search commands…",
+    }
+}
+
 /// What the palette tells the workbench.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaletteEvent {
@@ -196,7 +212,8 @@ pub enum PaletteEvent {
 
 /// The palette's search box and results.
 pub struct Palette {
-    focus_handle: FocusHandle,
+    field: Entity<TextField>,
+    _field_events: Subscription,
     pub mode: Mode,
     pub query: String,
     pub items: Vec<Item>,
@@ -211,8 +228,15 @@ impl EventEmitter<PaletteEvent> for Palette {}
 
 impl Palette {
     pub fn new(mode: Mode, snapshot: Option<Snapshot>, cx: &mut Context<Self>) -> Self {
+        let field = cx.new(|cx| TextField::new("", placeholder(mode), cx));
+        let field_events = cx.subscribe(&field, |this, field, TextFieldEvent::Changed, cx| {
+            this.query = field.read(cx).text().to_owned();
+            this.refresh();
+            cx.notify();
+        });
         let mut palette = Self {
-            focus_handle: cx.focus_handle(),
+            field,
+            _field_events: field_events,
             mode,
             query: String::new(),
             items: Vec::new(),
@@ -233,35 +257,12 @@ impl Palette {
         self.back_to_commands = self.mode == Mode::Commands && mode == Mode::QuickOpen;
         self.mode = mode;
         self.query.clear();
+        self.field.update(cx, |field, cx| {
+            field.set_placeholder(placeholder(mode));
+            field.set_text("", cx);
+        });
         self.refresh();
         cx.notify();
-    }
-
-    /// Types `text` at the end of the query.
-    pub fn type_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.query.push_str(text);
-        self.refresh();
-        cx.notify();
-    }
-
-    fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let keystroke = &event.keystroke;
-        let m = keystroke.modifiers;
-        if m.control || m.platform || m.alt || m.function {
-            return;
-        }
-        if keystroke.key == "backspace" {
-            if self.query.pop().is_some() {
-                self.refresh();
-                cx.notify();
-            }
-        } else if let Some(text) = keystroke.key_char.as_deref().filter(|t| !t.chars().any(char::is_control))
-        {
-            self.type_text(text, cx);
-        } else {
-            return;
-        }
-        cx.stop_propagation();
     }
 
     fn select_previous(&mut self, _: &SelectPrevious, _: &mut Window, cx: &mut Context<Self>) {
@@ -324,22 +325,14 @@ impl Palette {
 }
 
 impl Focusable for Palette {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus_handle.clone()
+    /// The search box's, so typing goes to it.
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.field.focus_handle(cx)
     }
 }
 
 impl Render for Palette {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let label = match self.mode {
-            Mode::QuickOpen => "Search notes and folders…",
-            Mode::Commands => "Search commands…",
-        };
-        let query = if self.query.is_empty() {
-            div().text_color(Theme::muted()).child(label)
-        } else {
-            div().child(SharedString::from(format!("{}▏", self.query)))
-        };
         let mut list = div().flex().flex_col().p(px(6.)).gap(px(1.));
         let mut group = "";
         for (i, item) in self.items.iter().enumerate() {
@@ -363,8 +356,6 @@ impl Render for Palette {
         div()
             .id("palette")
             .key_context("Palette")
-            .track_focus(&self.focus_handle)
-            .on_key_down(cx.listener(Self::on_key_down))
             .on_action(cx.listener(Self::select_previous))
             .on_action(cx.listener(Self::select_next))
             .on_action(cx.listener(Self::choose))
@@ -381,7 +372,14 @@ impl Render for Palette {
             .shadow_lg()
             .text_size(px(14.))
             .text_color(Theme::text())
-            .child(div().px(px(16.)).py(px(12.)).border_b_1().border_color(Theme::quote_bar()).child(query))
+            .child(
+                div()
+                    .px(px(16.))
+                    .py(px(12.))
+                    .border_b_1()
+                    .border_color(Theme::quote_bar())
+                    .child(self.field.clone()),
+            )
             .child(list)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }

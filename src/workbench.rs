@@ -7,21 +7,26 @@
 //!   switches to its tab.
 //! - The status line shows the note's path and whether it is saved.
 //! - Cmd-P opens Quick Open and Cmd-K the command palette (see [`crate::palette`]).
+//! - Cmd-, opens the settings (see [`crate::settings_dialog`]). The folder shown is the Local Vault
+//!   folder the settings open, unless the app was started with a folder.
 //!
 //! Notes are read and saved through `VaultService`. A save names the revision the note was read
 //! at, so a file changed outside the app is not overwritten.
 
 use crate::editor::{Editor, EditorEvent, Theme};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
+use crate::settings::{AppSettings, Update};
+use crate::settings_dialog::{SettingsDialog, SettingsDialogEvent};
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
     App, Context, CursorStyle, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
     SharedString, Subscription, Window, actions, deferred, div, prelude::*, px, rgb,
 };
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
-actions!(workbench, [CloseTab, NextTab, PreviousTab, QuickOpen, CommandPalette]);
+actions!(workbench, [CloseTab, NextTab, PreviousTab, QuickOpen, CommandPalette, OpenSettings]);
 
 /// The workbench's key bindings.
 pub fn bind_keys(cx: &mut App) {
@@ -33,6 +38,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary("cmd-p", "ctrl-p"), QuickOpen, context),
         KeyBinding::new(secondary("cmd-k", "ctrl-k"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-shift-p", "ctrl-shift-p"), CommandPalette, context),
+        KeyBinding::new(secondary("cmd-,", "ctrl-,"), OpenSettings, context),
         KeyBinding::new("ctrl-tab", NextTab, context),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, context),
     ]);
@@ -70,7 +76,13 @@ pub enum RowKind {
 pub struct Workbench {
     focus_handle: FocusHandle,
     vault: VaultService<FolderSource>,
-    root: PathBuf,
+    /// The folders `vault` may open: the settings' folders, and the one the app started with.
+    folders: Arc<RwLock<Configured>>,
+    /// The folder the app was started with, until another one is opened from the settings.
+    started_with: Option<PathBuf>,
+    /// The folder shown, if any.
+    root: Option<PathBuf>,
+    settings: Option<AppSettings>,
     snapshot: Option<Snapshot>,
     /// Open folders, by relative path.
     open_folders: HashSet<String>,
@@ -80,34 +92,70 @@ pub struct Workbench {
     status: Option<String>,
     /// Quick Open or the command palette, while it is open.
     palette: Option<(Entity<Palette>, Subscription)>,
+    settings_dialog: Option<(Entity<SettingsDialog>, Subscription)>,
 }
 
 impl Workbench {
-    /// A workbench over the Local Vault folder `root`.
-    pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
-        let folder = root.clone();
-        let source: FolderSource =
-            Box::new(move || Ok(Configured { active: Some(folder.clone()), all: vec![folder.clone()] }));
+    /// A workbench with the settings in `home`, over the folder they open, or over `folder` if
+    /// given. A folder given is opened for this run only; it is not added to the settings.
+    pub fn new(home: &Path, folder: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
+        let (settings, status) = match AppSettings::open(home) {
+            Ok(settings) => (Some(settings), None),
+            Err(e) => (None, Some(format!("Cannot read the settings: {e}"))),
+        };
+        let folders = Arc::new(RwLock::new(Configured::default()));
+        let shared = folders.clone();
+        let source: FolderSource = Box::new(move || Ok(shared.read().expect("folder list lock").clone()));
         let mut workbench = Self {
             focus_handle: cx.focus_handle(),
             vault: VaultService::new(source),
-            root,
+            folders,
+            started_with: folder,
+            root: None,
+            settings,
             snapshot: None,
             open_folders: HashSet::new(),
             tabs: Vec::new(),
             active: None,
-            status: None,
+            status,
             palette: None,
+            settings_dialog: None,
         };
+        workbench.root = workbench.update_folders();
         workbench.rescan();
         workbench
     }
 
+    /// Tells `vault` which folders it may open, and returns the one to show.
+    fn update_folders(&mut self) -> Option<PathBuf> {
+        let mut configured =
+            self.settings.as_ref().map(|s| Configured::from(&s.saved().local_vault)).unwrap_or_default();
+        if let Some(folder) = &self.started_with {
+            configured.active = Some(folder.clone());
+            configured.all.push(folder.clone());
+        }
+        let active = configured.active.clone();
+        *self.folders.write().expect("folder list lock") = configured;
+        active
+    }
+
     fn rescan(&mut self) {
-        match self.vault.scan(&self.root) {
+        self.snapshot = None;
+        let Some(root) = &self.root else { return };
+        match self.vault.scan(root) {
             Ok(snapshot) => self.snapshot = Some(snapshot),
             Err(e) => self.status = Some(format!("Cannot read the folder: {e}")),
         }
+    }
+
+    /// The last error, as the status line shows it.
+    pub fn status(&self) -> Option<&str> {
+        self.status.as_deref()
+    }
+
+    /// The folder shown, if any.
+    pub fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
     }
 
     pub fn snapshot(&self) -> Option<&Snapshot> {
@@ -269,10 +317,7 @@ impl Workbench {
 
     fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.palette = None;
-        match self.active_tab() {
-            Some(tab) => window.focus(&tab.editor.focus_handle(cx), cx),
-            None => window.focus(&self.focus_handle, cx),
-        }
+        self.focus_content(window, cx);
         cx.notify();
     }
 
@@ -290,6 +335,7 @@ impl Workbench {
             Target::Command(Command::CloseTab) => self.close_active(&CloseTab, window, cx),
             Target::Command(Command::NextTab) => self.cycle(1, window, cx),
             Target::Command(Command::PreviousTab) => self.cycle(-1, window, cx),
+            Target::Command(Command::OpenSettings) => self.open_settings(window, cx),
         }
     }
 
@@ -302,6 +348,95 @@ impl Workbench {
             end += 1;
         }
         cx.notify();
+    }
+
+    /// The window title: the open note, marked if it has changes, or else the title the settings
+    /// give the app.
+    pub fn title(&self, cx: &App) -> String {
+        match self.active_tab() {
+            Some(tab) => format!("{}{}", if tab.editor.read(cx).is_dirty() { "• " } else { "" }, tab.title),
+            None => self.settings.as_ref().map_or("HackDesk".into(), |s| s.saved().title.clone()),
+        }
+    }
+
+    /// The open settings dialog, if any.
+    pub fn settings_dialog(&self) -> Option<&Entity<SettingsDialog>> {
+        self.settings_dialog.as_ref().map(|(d, _)| d)
+    }
+
+    /// Opens the settings dialog.
+    pub fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(settings) = &self.settings else { return };
+        let saved = settings.saved().clone();
+        let dialog = cx.new(|cx| SettingsDialog::new(saved, cx));
+        let events = cx.subscribe_in(&dialog, window, |this, dialog, event, window, cx| match event {
+            SettingsDialogEvent::Update(update) => this.apply(dialog, (**update).clone(), window, cx),
+            SettingsDialogEvent::Close => {
+                this.settings_dialog = None;
+                this.focus_content(window, cx);
+                cx.notify();
+            }
+        });
+        window.focus(&dialog.focus_handle(cx), cx);
+        self.palette = None;
+        self.settings_dialog = Some((dialog, events));
+        cx.notify();
+    }
+
+    /// Saves a change from the settings dialog, and opens another folder if it chose one.
+    fn apply(
+        &mut self,
+        dialog: &Entity<SettingsDialog>,
+        update: Update,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(settings) = &mut self.settings else { return };
+        let changes_folder = update.vault.is_some();
+        match settings.update(update) {
+            Ok(saved) => {
+                let saved = saved.clone();
+                dialog.update(cx, |dialog, cx| dialog.set_settings(saved, cx));
+                self.status = None;
+            }
+            Err(e) => self.status = Some(format!("Settings not saved: {e}")),
+        }
+        if changes_folder {
+            // A folder chosen in the settings replaces the one the app started with.
+            self.started_with = None;
+            let root = self.update_folders();
+            if root != self.root {
+                self.show_folder(root, window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Shows another folder. Open tabs are saved and closed first; if one cannot be saved, the
+    /// folder stays as it is.
+    fn show_folder(&mut self, root: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        while !self.tabs.is_empty() {
+            let count = self.tabs.len();
+            self.close_tab(count - 1, window, cx);
+            if self.tabs.len() == count {
+                return;
+            }
+        }
+        self.root = root;
+        self.open_folders.clear();
+        self.rescan();
+        cx.notify();
+    }
+
+    fn focus_content(&self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.active_tab() {
+            Some(tab) => window.focus(&tab.editor.focus_handle(cx), cx),
+            None => window.focus(&self.focus_handle, cx),
+        }
+    }
+
+    fn open_settings_action(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings(window, cx);
     }
 
     fn quick_open(&mut self, _: &QuickOpen, window: &mut Window, cx: &mut Context<Self>) {
@@ -317,7 +452,11 @@ impl Workbench {
     }
 
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = self.root.file_name().map_or("Local Vault".into(), |n| n.to_string_lossy().into_owned());
+        let name = self
+            .root
+            .as_ref()
+            .and_then(|r| r.file_name())
+            .map_or("Local Vault".into(), |n| n.to_string_lossy().into_owned());
         let active_id = self.active_tab().map(|t| t.note_id.clone());
         let rows = self.rows().into_iter().enumerate().map(|(i, row)| {
             let selected = matches!(&row.kind, RowKind::Note { id } if Some(id) == active_id.as_ref());
@@ -446,11 +585,7 @@ impl Focusable for Workbench {
 
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = match self.active_tab() {
-            Some(tab) => format!("{}{}", if tab.editor.read(cx).is_dirty() { "• " } else { "" }, tab.title),
-            None => "HackDesk".into(),
-        };
-        window.set_window_title(&title);
+        window.set_window_title(&self.title(cx));
         let main = match self.active_tab() {
             Some(tab) => div().flex_1().min_h_0().child(tab.editor.clone()).into_any_element(),
             None => div()
@@ -459,7 +594,11 @@ impl Render for Workbench {
                 .items_center()
                 .justify_center()
                 .text_color(Theme::muted())
-                .child("Open a note from the sidebar")
+                .child(if self.root.is_some() {
+                    "Open a note from the sidebar"
+                } else {
+                    "Add a folder in Settings › Vault (⌘,)"
+                })
                 .into_any_element(),
         };
         div()
@@ -471,6 +610,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::quick_open))
             .on_action(cx.listener(Self::command_palette))
+            .on_action(cx.listener(Self::open_settings_action))
             .relative()
             .size_full()
             .flex()
@@ -504,6 +644,29 @@ impl Render for Workbench {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| this.close_palette(window, cx)),
+                            ),
+                    )
+                    .with_priority(1),
+                )
+            })
+            .when_some(self.settings_dialog().cloned(), |d, dialog| {
+                d.child(
+                    deferred(
+                        div()
+                            .absolute()
+                            .size_full()
+                            .flex()
+                            .justify_center()
+                            .items_center()
+                            .bg(gpui::hsla(0., 0., 0., 0.12))
+                            .child(dialog)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| {
+                                    this.settings_dialog = None;
+                                    this.focus_content(window, cx);
+                                    cx.notify();
+                                }),
                             ),
                     )
                     .with_priority(1),

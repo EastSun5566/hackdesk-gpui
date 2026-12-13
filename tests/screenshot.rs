@@ -94,3 +94,29 @@ fn palette_screenshot() {
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
     save(&image, "quick-open");
 }
+
+#[test]
+fn settings_screenshot() {
+    let home = tempfile::tempdir().unwrap();
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(a.path().join("Plan.md"), "# Plan\n").unwrap();
+    let (mut cx, window) = common::open_workbench_with(home.path(), None);
+    common::press(&mut cx, window, if cfg!(target_os = "macos") { "cmd-," } else { "ctrl-," });
+    let shoot = |cx: &mut gpui::HeadlessAppContext, name: &str| {
+        let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
+        save(&image, name);
+    };
+    shoot(&mut cx, "settings-general");
+    let paths = [b.path(), a.path()].map(|p| p.to_str().unwrap().to_owned());
+    cx.update(|app| {
+        let dialog = window.read(app).unwrap().settings_dialog().unwrap().clone();
+        dialog.update(app, |d, cx| {
+            d.show(hackdesk_gpui::settings_dialog::Page::Vault, cx);
+            for path in &paths {
+                d.choose_folder(path, cx);
+            }
+        });
+    });
+    common::redraw(&mut cx, window);
+    shoot(&mut cx, "settings-vault");
+}

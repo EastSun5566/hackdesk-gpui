@@ -2919,6 +2919,7 @@ dependencies = [
  "hackdesk-document",
  "hackdesk-markdown",
  "hackdesk-search",
+ "hackdesk-settings",
  "hackdesk-vault",
  "image",
  "jiff",

@@ -52,9 +52,19 @@ pub fn press<V: 'static>(cx: &mut HeadlessAppContext, window: WindowHandle<V>, k
     }
 }
 
-/// Open a workbench over the folder `root`, and draw it.
+/// Open a workbench over the folder `root`, and draw it. Its settings are read from `root` too,
+/// and are the defaults unless a test saves them.
 #[allow(dead_code, reason = "each test binary compiles this module; not all of them use it")]
 pub fn open_workbench(root: &std::path::Path) -> (HeadlessAppContext, WindowHandle<Workbench>) {
+    open_workbench_with(root, Some(root))
+}
+
+/// Open a workbench with the settings in `home`, over `folder` if given, and draw it.
+#[allow(dead_code, reason = "each test binary compiles this module; not all of them use it")]
+pub fn open_workbench_with(
+    home: &std::path::Path,
+    folder: Option<&std::path::Path>,
+) -> (HeadlessAppContext, WindowHandle<Workbench>) {
     let mut cx = HeadlessAppContext::with_platform(
         text_system(),
         Arc::new(()),
@@ -64,11 +74,12 @@ pub fn open_workbench(root: &std::path::Path) -> (HeadlessAppContext, WindowHand
         bind_keys(app);
         workbench::bind_keys(app);
         hackdesk_gpui::palette::bind_keys(app);
+        hackdesk_gpui::settings_dialog::bind_keys(app);
     });
-    let root = root.to_path_buf();
+    let (home, folder) = (home.to_path_buf(), folder.map(|f| f.to_path_buf()));
     let window = cx
         .open_window(size(px(1100.), px(800.)), |window, cx| {
-            let workbench = cx.new(|cx| Workbench::new(root, cx));
+            let workbench = cx.new(|cx| Workbench::new(&home, folder, cx));
             window.focus(&workbench.focus_handle(cx), cx);
             workbench
         })

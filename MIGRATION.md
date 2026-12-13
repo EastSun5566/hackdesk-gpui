@@ -112,6 +112,12 @@ unit tests under them often test one way of building it.
   - Quick Open (Cmd-P) and the command palette (Cmd-K, Cmd-Shift-P) rank with the ported fuzzy
     search. Recent notes, Note Finder, matched-letter highlights and most commands are not ported
     yet. The search box reads key presses, so it has no IME, cursor or selection yet.
+  - `cargo run` reads HackDesk's own settings file (`~/.hackdesk/settings.json`; set
+    `HACKDESK_GPUI_HOME` to use another folder) and opens its Local Vault folder. The settings
+    dialog (Cmd-,) lists HackDesk's pages; General (window title), Editor (mode), Appearance
+    (theme mode) and Vault (open, add, forget folders) work. Modes and themes are saved but not
+    applied yet. Each change saves at once, as in HackDesk; the title saves on every key rather
+    than after a pause. Tokens are not supported yet: the keyring reads as unavailable.
 
 Places where a ported crate does not do exactly what HackDesk does, and why.
 

@@ -1,13 +1,15 @@
 //! hackdesk-gpui: a minimal raw-Markdown live preview editor on GPUI.
 //!
-//! `cargo run -- path/to/folder` opens a Local Vault folder in the workbench;
-//! `cargo run -- path/to/note.md` opens one note; without a path it opens `fixtures/sample.md`.
+//! `cargo run` opens the workbench over the Local Vault folder HackDesk's settings open
+//! (`~/.hackdesk/settings.json`, shared with HackDesk). `cargo run -- path/to/folder` opens that
+//! folder instead, for this run only; `cargo run -- path/to/note.md` opens one note on its own.
+//! Set `HACKDESK_GPUI_HOME` to use the settings in another folder than your home folder.
 //! The modules are described in `lib.rs`.
 
 use gpui::{App, AppContext, Bounds, Focusable, KeyBinding, WindowBounds, WindowOptions, actions, px, size};
 use hackdesk_gpui::editor::*;
-use hackdesk_gpui::palette;
 use hackdesk_gpui::workbench::{self, Workbench};
+use hackdesk_gpui::{palette, settings_dialog};
 use std::path::PathBuf;
 
 actions!(app, [Quit]);
@@ -19,36 +21,41 @@ macro_rules! secondary {
 }
 
 fn main() {
-    let path = std::env::args()
-        .nth(1)
+    let path = std::env::args().nth(1).map(PathBuf::from);
+    let home = std::env::var_os("HACKDESK_GPUI_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/sample.md"));
+        .or_else(std::env::home_dir)
+        .expect("a home folder");
 
     gpui_platform::application().run(move |cx: &mut App| {
         bind_keys(cx);
         workbench::bind_keys(cx);
         palette::bind_keys(cx);
+        settings_dialog::bind_keys(cx);
         cx.bind_keys([KeyBinding::new(secondary!("q"), Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());
 
         let bounds = Bounds::centered(None, size(px(1100.), px(800.)), cx);
         let options =
             WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
-        if path.is_dir() {
-            cx.open_window(options, |window, cx| {
-                let workbench = cx.new(|cx| Workbench::new(path, cx));
-                window.focus(&workbench.focus_handle(cx), cx);
-                workbench
-            })
-            .detach();
-        } else {
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            cx.open_window(options, |window, cx| {
-                let editor = cx.new(|cx| Editor::new(text, Some(path), cx));
-                window.focus(&editor.focus_handle(cx), cx);
-                editor
-            })
-            .detach();
+        match path {
+            Some(note) if !note.is_dir() => {
+                let text = std::fs::read_to_string(&note).unwrap_or_default();
+                cx.open_window(options, |window, cx| {
+                    let editor = cx.new(|cx| Editor::new(text, Some(note), cx));
+                    window.focus(&editor.focus_handle(cx), cx);
+                    editor
+                })
+                .detach();
+            }
+            folder => {
+                cx.open_window(options, move |window, cx| {
+                    let workbench = cx.new(|cx| Workbench::new(&home, folder, cx));
+                    window.focus(&workbench.focus_handle(cx), cx);
+                    workbench
+                })
+                .detach();
+            }
         }
         cx.activate(true);
     });
