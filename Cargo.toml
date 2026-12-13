@@ -25,6 +25,7 @@ gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["x11", "wayland"] }
 hackdesk-document = { path = "crates/document" }
 hackdesk-markdown = { path = "crates/markdown" }
+hackdesk-search = { path = "crates/search" }
 hackdesk-vault = { path = "crates/vault" }
 # The local time, for `[time=]` completions.
 jiff = "0.2"

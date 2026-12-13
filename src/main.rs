@@ -6,6 +6,7 @@
 
 use gpui::{App, AppContext, Bounds, Focusable, KeyBinding, WindowBounds, WindowOptions, actions, px, size};
 use hackdesk_gpui::editor::*;
+use hackdesk_gpui::palette;
 use hackdesk_gpui::workbench::{self, Workbench};
 use std::path::PathBuf;
 
@@ -26,6 +27,7 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         bind_keys(cx);
         workbench::bind_keys(cx);
+        palette::bind_keys(cx);
         cx.bind_keys([KeyBinding::new(secondary!("q"), Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());
 

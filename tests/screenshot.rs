@@ -24,7 +24,12 @@ fn shoot_after_keys(name: &str, cursor_at: &str, keys: &'static str) {
     }
 
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
-    let dir = root.join(".local/shots");
+    save(&image, name);
+}
+
+/// Writes a shot to `.local/shots/<name>.png`, making the folder if needed.
+fn save(image: &image::RgbaImage, name: &str) {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".local/shots");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{name}.png"));
     image.save(&path).unwrap();
@@ -70,7 +75,22 @@ fn workbench_screenshot() {
     });
     common::press(&mut cx, window, "! ctrl-s x");
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
-    let path = root.join(".local/shots/workbench.png");
-    image.save(&path).unwrap();
-    println!("wrote {}", path.display());
+    save(&image, "workbench");
+}
+
+#[test]
+fn palette_screenshot() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(root.join("fixtures/sample.md"), dir.path().join("HackDesk on GPUI.md")).unwrap();
+    std::fs::write(dir.path().join("Meeting notes.md"), "# Meeting notes\n").unwrap();
+    std::fs::create_dir(dir.path().join("Projects")).unwrap();
+    std::fs::write(dir.path().join("Projects/Roadmap.md"), "# Roadmap\n").unwrap();
+    std::fs::write(dir.path().join("Projects/Retro.md"), "# Retro\n").unwrap();
+    let (mut cx, window) = common::open_workbench(dir.path());
+    let quick_open = if cfg!(target_os = "macos") { "cmd-p" } else { "ctrl-p" };
+    common::press(&mut cx, window, quick_open);
+    common::press(&mut cx, window, "r o");
+    let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
+    save(&image, "quick-open");
 }

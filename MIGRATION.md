@@ -109,6 +109,9 @@ unit tests under them often test one way of building it.
   - Notes save on Save and when their tab closes. HackDesk's autosave, drafts and the prompt for
     a note changed on disk are not ported yet: such a save is refused and the tab stays open.
   - The folder is read on the main thread, and is not watched for changes yet.
+  - Quick Open (Cmd-P) and the command palette (Cmd-K, Cmd-Shift-P) rank with the ported fuzzy
+    search. Recent notes, Note Finder, matched-letter highlights and most commands are not ported
+    yet. The search box reads key presses, so it has no IME, cursor or selection yet.
 
 Places where a ported crate does not do exactly what HackDesk does, and why.
 

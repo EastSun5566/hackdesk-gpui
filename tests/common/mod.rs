@@ -63,6 +63,7 @@ pub fn open_workbench(root: &std::path::Path) -> (HeadlessAppContext, WindowHand
     cx.update(|app| {
         bind_keys(app);
         workbench::bind_keys(app);
+        hackdesk_gpui::palette::bind_keys(app);
     });
     let root = root.to_path_buf();
     let window = cx

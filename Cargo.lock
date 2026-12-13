@@ -2918,6 +2918,7 @@ dependencies = [
  "gtk",
  "hackdesk-document",
  "hackdesk-markdown",
+ "hackdesk-search",
  "hackdesk-vault",
  "image",
  "jiff",

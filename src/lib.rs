@@ -16,9 +16,11 @@
 pub use hackdesk_document as document;
 pub use hackdesk_markdown as markdown;
 pub use hackdesk_markdown::display;
+pub use hackdesk_search as search;
 pub use hackdesk_vault as vault;
 
 pub mod completion;
 pub mod editor;
+pub mod palette;
 pub mod rich;
 pub mod workbench;

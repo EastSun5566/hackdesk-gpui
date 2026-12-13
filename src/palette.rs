@@ -1,0 +1,404 @@
+//! Quick Open and the command palette: one search box over the notes, folders and commands.
+//!
+//! An outline of HackDesk's `CommandPaletteDialog`:
+//! - Quick Open (Cmd-P) lists notes, most recently changed first. Typing ranks them with
+//!   [`fuzzy`](crate::search::fuzzy), by title and then by folder, and adds the folders that
+//!   match. Each group shows at most [`RESULT_LIMIT`] rows.
+//! - The command palette (Cmd-K, Cmd-Shift-P) lists the workbench's commands, ranked the same way
+//!   by label, description and keywords.
+//! - Up and Down move the selection, Enter chooses it, Escape closes the palette. Escape in a
+//!   Quick Open opened from the command palette goes back to the commands.
+//!
+//! The ranking ([`results`]) is plain data, so tests can check it without a window.
+
+use crate::editor::Theme;
+use crate::search::fuzzy::{FuzzySearch, SearchFields};
+use crate::vault::Snapshot;
+use gpui::{
+    App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, KeyDownEvent, MouseButton,
+    Render, SharedString, Window, actions, div, prelude::*, px,
+};
+
+actions!(palette, [SelectPrevious, SelectNext, Choose, Dismiss]);
+
+/// The palette's key bindings.
+pub fn bind_keys(cx: &mut App) {
+    let context = Some("Palette");
+    cx.bind_keys([
+        KeyBinding::new("up", SelectPrevious, context),
+        KeyBinding::new("down", SelectNext, context),
+        KeyBinding::new("enter", Choose, context),
+        KeyBinding::new("escape", Dismiss, context),
+    ]);
+}
+
+/// HackDesk shows at most this many notes, and as many folders.
+pub const RESULT_LIMIT: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    QuickOpen,
+    Commands,
+}
+
+/// A command the palette can run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    QuickOpen,
+    Save,
+    CloseTab,
+    NextTab,
+    PreviousTab,
+}
+
+struct CommandInfo {
+    command: Command,
+    label: &'static str,
+    description: &'static str,
+    keywords: &'static [&'static str],
+    shortcut: &'static str,
+}
+
+/// The commands, in the order the palette lists them. Labels and descriptions follow HackDesk's
+/// `electron-actions.ts`.
+const COMMANDS: &[CommandInfo] = &[
+    CommandInfo {
+        command: Command::QuickOpen,
+        label: "Quick Open",
+        description: "Search notes and folders.",
+        keywords: &["notes", "folders", "files", "search", "open"],
+        shortcut: "⌘P",
+    },
+    CommandInfo {
+        command: Command::Save,
+        label: "Save Note",
+        description: "Save the current note.",
+        keywords: &["write", "file"],
+        shortcut: "⌘S",
+    },
+    CommandInfo {
+        command: Command::CloseTab,
+        label: "Close Tab",
+        description: "Close the current tab.",
+        keywords: &["tabs", "close"],
+        shortcut: "⌘W",
+    },
+    CommandInfo {
+        command: Command::NextTab,
+        label: "Next Tab",
+        description: "Switch to the next tab.",
+        keywords: &["tabs", "switch"],
+        shortcut: "⌃Tab",
+    },
+    CommandInfo {
+        command: Command::PreviousTab,
+        label: "Previous Tab",
+        description: "Switch to the previous tab.",
+        keywords: &["tabs", "switch"],
+        shortcut: "⌃⇧Tab",
+    },
+];
+
+/// What a result opens or runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// A note, by id.
+    Note(String),
+    /// A folder, by relative path.
+    Folder(String),
+    Command(Command),
+}
+
+/// One row of the results.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// The heading of the row's group, such as "Notes".
+    pub group: &'static str,
+    pub title: String,
+    /// The note's folder, the folder's path, or the command's shortcut.
+    pub meta: String,
+    pub target: Target,
+}
+
+/// The rows for `query`, grouped as the palette shows them.
+pub fn results(mode: Mode, query: &str, snapshot: Option<&Snapshot>) -> Vec<Item> {
+    match mode {
+        Mode::QuickOpen => snapshot.map_or_else(Vec::new, |s| quick_open(s, query)),
+        Mode::Commands => commands(query),
+    }
+}
+
+fn quick_open(snapshot: &Snapshot, query: &str) -> Vec<Item> {
+    let folder_of = |parent: &Option<String>| parent.clone().unwrap_or_else(|| "Root".into());
+    let notes = FuzzySearch::new(snapshot.notes.iter().map(|n| SearchFields {
+        primary: vec![n.title.as_str()],
+        // "Root" is shown for a note at the root, but not searched, as in HackDesk.
+        secondary: n.parent_path.as_deref().into_iter().collect(),
+    }));
+    let mut items: Vec<Item> = notes
+        .search(query)
+        .into_iter()
+        .take(RESULT_LIMIT)
+        .map(|i| {
+            let note = &snapshot.notes[i];
+            Item {
+                group: "Notes",
+                title: note.title.clone(),
+                meta: folder_of(&note.parent_path),
+                target: Target::Note(note.id.clone()),
+            }
+        })
+        .collect();
+    // HackDesk lists folders only once something is typed.
+    if !query.trim().is_empty() {
+        let folders = FuzzySearch::new(snapshot.folders.iter().map(|f| SearchFields {
+            primary: vec![f.name.as_str(), f.relative_path.as_str()],
+            secondary: Vec::new(),
+        }));
+        items.extend(folders.search(query).into_iter().take(RESULT_LIMIT).map(|i| {
+            let folder = &snapshot.folders[i];
+            Item {
+                group: "Folders",
+                title: folder.name.clone(),
+                meta: folder.relative_path.clone(),
+                target: Target::Folder(folder.relative_path.clone()),
+            }
+        }));
+    }
+    items
+}
+
+fn commands(query: &str) -> Vec<Item> {
+    let search = FuzzySearch::new(COMMANDS.iter().map(|c| SearchFields {
+        primary: vec![c.label],
+        secondary: std::iter::once(c.description).chain(c.keywords.iter().copied()).collect(),
+    }));
+    let group = if query.trim().is_empty() { "Commands" } else { "Actions" };
+    search
+        .search(query)
+        .into_iter()
+        .map(|i| Item {
+            group,
+            title: COMMANDS[i].label.into(),
+            meta: COMMANDS[i].shortcut.into(),
+            target: Target::Command(COMMANDS[i].command),
+        })
+        .collect()
+}
+
+/// What the palette tells the workbench.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PaletteEvent {
+    Chose(Target),
+    /// Closed without a choice.
+    Dismissed,
+}
+
+/// The palette's search box and results.
+pub struct Palette {
+    focus_handle: FocusHandle,
+    pub mode: Mode,
+    pub query: String,
+    pub items: Vec<Item>,
+    pub selected: usize,
+    /// The notes and folders at the time the palette opened.
+    snapshot: Option<Snapshot>,
+    /// Escape goes back to the commands, as in a Quick Open run from the command palette.
+    back_to_commands: bool,
+}
+
+impl EventEmitter<PaletteEvent> for Palette {}
+
+impl Palette {
+    pub fn new(mode: Mode, snapshot: Option<Snapshot>, cx: &mut Context<Self>) -> Self {
+        let mut palette = Self {
+            focus_handle: cx.focus_handle(),
+            mode,
+            query: String::new(),
+            items: Vec::new(),
+            selected: 0,
+            snapshot,
+            back_to_commands: false,
+        };
+        palette.refresh();
+        palette
+    }
+
+    fn refresh(&mut self) {
+        self.items = results(self.mode, &self.query, self.snapshot.as_ref());
+        self.selected = 0;
+    }
+
+    fn switch(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        self.back_to_commands = self.mode == Mode::Commands && mode == Mode::QuickOpen;
+        self.mode = mode;
+        self.query.clear();
+        self.refresh();
+        cx.notify();
+    }
+
+    /// Types `text` at the end of the query.
+    pub fn type_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.query.push_str(text);
+        self.refresh();
+        cx.notify();
+    }
+
+    fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let keystroke = &event.keystroke;
+        let m = keystroke.modifiers;
+        if m.control || m.platform || m.alt || m.function {
+            return;
+        }
+        if keystroke.key == "backspace" {
+            if self.query.pop().is_some() {
+                self.refresh();
+                cx.notify();
+            }
+        } else if let Some(text) = keystroke.key_char.as_deref().filter(|t| !t.chars().any(char::is_control))
+        {
+            self.type_text(text, cx);
+        } else {
+            return;
+        }
+        cx.stop_propagation();
+    }
+
+    fn select_previous(&mut self, _: &SelectPrevious, _: &mut Window, cx: &mut Context<Self>) {
+        self.step(-1, cx);
+    }
+
+    fn select_next(&mut self, _: &SelectNext, _: &mut Window, cx: &mut Context<Self>) {
+        self.step(1, cx);
+    }
+
+    fn step(&mut self, step: isize, cx: &mut Context<Self>) {
+        if !self.items.is_empty() {
+            self.selected = (self.selected as isize + step).rem_euclid(self.items.len() as isize) as usize;
+            cx.notify();
+        }
+    }
+
+    fn choose(&mut self, _: &Choose, _: &mut Window, cx: &mut Context<Self>) {
+        self.choose_at(self.selected, cx);
+    }
+
+    fn choose_at(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(item) = self.items.get(index) else { return };
+        match item.target {
+            // Quick Open from the palette stays in the palette, as in HackDesk.
+            Target::Command(Command::QuickOpen) => self.switch(Mode::QuickOpen, cx),
+            ref target => cx.emit(PaletteEvent::Chose(target.clone())),
+        }
+    }
+
+    fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
+        if self.back_to_commands {
+            self.switch(Mode::Commands, cx);
+        } else {
+            cx.emit(PaletteEvent::Dismissed);
+        }
+    }
+
+    fn render_row(&self, index: usize, item: &Item, cx: &mut Context<Self>) -> impl IntoElement {
+        let selected = index == self.selected;
+        div()
+            .id(("result", index))
+            .flex()
+            .justify_between()
+            .gap(px(12.))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .when(selected, |d| d.bg(Theme::selection()))
+            .child(div().truncate().child(SharedString::from(item.title.clone())))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(12.))
+                    .text_color(Theme::muted())
+                    .child(SharedString::from(item.meta.clone())),
+            )
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.choose_at(index, cx)))
+    }
+}
+
+impl Focusable for Palette {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for Palette {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let label = match self.mode {
+            Mode::QuickOpen => "Search notes and folders…",
+            Mode::Commands => "Search commands…",
+        };
+        let query = if self.query.is_empty() {
+            div().text_color(Theme::muted()).child(label)
+        } else {
+            div().child(SharedString::from(format!("{}▏", self.query)))
+        };
+        let mut list = div().flex().flex_col().p(px(6.)).gap(px(1.));
+        let mut group = "";
+        for (i, item) in self.items.iter().enumerate() {
+            if item.group != group {
+                group = item.group;
+                list = list.child(
+                    div()
+                        .px(px(10.))
+                        .pt(px(6.))
+                        .pb(px(2.))
+                        .text_size(px(12.))
+                        .text_color(Theme::muted())
+                        .child(group),
+                );
+            }
+            list = list.child(self.render_row(i, item, cx));
+        }
+        if self.items.is_empty() {
+            list = list.child(div().px(px(10.)).py(px(8.)).text_color(Theme::muted()).child("No results"));
+        }
+        div()
+            .id("palette")
+            .key_context("Palette")
+            .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(Self::on_key_down))
+            .on_action(cx.listener(Self::select_previous))
+            .on_action(cx.listener(Self::select_next))
+            .on_action(cx.listener(Self::choose))
+            .on_action(cx.listener(Self::dismiss))
+            .w(px(560.))
+            .max_h(px(440.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .bg(Theme::background())
+            .border_1()
+            .border_color(Theme::quote_bar())
+            .rounded(px(10.))
+            .shadow_lg()
+            .text_size(px(14.))
+            .text_color(Theme::text())
+            .child(div().px(px(16.)).py(px(12.)).border_b_1().border_color(Theme::quote_bar()).child(query))
+            .child(list)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_commands_rank_by_label_then_keywords() {
+        let titles = |q| commands(q).into_iter().map(|i| i.title).collect::<Vec<_>>();
+        assert_eq!(titles("").len(), COMMANDS.len());
+        assert_eq!(commands("")[0].group, "Commands");
+        assert_eq!(titles("close"), ["Close Tab"]);
+        assert_eq!(commands("close")[0].group, "Actions");
+        // "folders" is a keyword of Quick Open only.
+        assert_eq!(titles("folders"), ["Quick Open"]);
+    }
+}

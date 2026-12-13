@@ -6,27 +6,33 @@
 //! - The tab bar holds the open notes (`DocumentTabs`). A note opens once; opening it again
 //!   switches to its tab.
 //! - The status line shows the note's path and whether it is saved.
+//! - Cmd-P opens Quick Open and Cmd-K the command palette (see [`crate::palette`]).
 //!
 //! Notes are read and saved through `VaultService`. A save names the revision the note was read
 //! at, so a file changed outside the app is not overwritten.
 
 use crate::editor::{Editor, EditorEvent, Theme};
+use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
     App, Context, CursorStyle, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
-    SharedString, Subscription, Window, actions, div, prelude::*, px, rgb,
+    SharedString, Subscription, Window, actions, deferred, div, prelude::*, px, rgb,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-actions!(workbench, [CloseTab, NextTab, PreviousTab]);
+actions!(workbench, [CloseTab, NextTab, PreviousTab, QuickOpen, CommandPalette]);
 
 /// The workbench's key bindings.
 pub fn bind_keys(cx: &mut App) {
     let context = Some("Workbench");
-    let close = if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" };
+    let mac = cfg!(target_os = "macos");
+    let secondary = |mac_keys: &'static str, keys: &'static str| if mac { mac_keys } else { keys };
     cx.bind_keys([
-        KeyBinding::new(close, CloseTab, context),
+        KeyBinding::new(secondary("cmd-w", "ctrl-w"), CloseTab, context),
+        KeyBinding::new(secondary("cmd-p", "ctrl-p"), QuickOpen, context),
+        KeyBinding::new(secondary("cmd-k", "ctrl-k"), CommandPalette, context),
+        KeyBinding::new(secondary("cmd-shift-p", "ctrl-shift-p"), CommandPalette, context),
         KeyBinding::new("ctrl-tab", NextTab, context),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, context),
     ]);
@@ -72,6 +78,8 @@ pub struct Workbench {
     pub active: Option<usize>,
     /// The last error, shown in the status line.
     status: Option<String>,
+    /// Quick Open or the command palette, while it is open.
+    palette: Option<(Entity<Palette>, Subscription)>,
 }
 
 impl Workbench {
@@ -89,6 +97,7 @@ impl Workbench {
             tabs: Vec::new(),
             active: None,
             status: None,
+            palette: None,
         };
         workbench.rescan();
         workbench
@@ -236,6 +245,71 @@ impl Workbench {
     fn cycle(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(active), len) = (self.active, self.tabs.len() as isize) else { return };
         self.activate((active as isize + step).rem_euclid(len) as usize, window, cx);
+    }
+
+    /// The open palette, if any.
+    pub fn palette(&self) -> Option<&Entity<Palette>> {
+        self.palette.as_ref().map(|(p, _)| p)
+    }
+
+    /// Opens Quick Open or the command palette, and focuses its search box.
+    pub fn open_palette(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        let snapshot = self.snapshot.clone();
+        let palette = cx.new(|cx| Palette::new(mode, snapshot, cx));
+        let events = cx.subscribe_in(&palette, window, |this, _, event, window, cx| {
+            this.close_palette(window, cx);
+            if let PaletteEvent::Chose(target) = event {
+                this.run(target, window, cx);
+            }
+        });
+        window.focus(&palette.focus_handle(cx), cx);
+        self.palette = Some((palette, events));
+        cx.notify();
+    }
+
+    fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        match self.active_tab() {
+            Some(tab) => window.focus(&tab.editor.focus_handle(cx), cx),
+            None => window.focus(&self.focus_handle, cx),
+        }
+        cx.notify();
+    }
+
+    /// Opens or runs what was chosen in the palette.
+    fn run(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
+        match target {
+            Target::Note(id) => self.open_note(id, window, cx),
+            Target::Folder(path) => self.reveal_folder(path, cx),
+            Target::Command(Command::QuickOpen) => self.open_palette(Mode::QuickOpen, window, cx),
+            Target::Command(Command::Save) => {
+                if let Some(id) = self.active_tab().map(|t| t.note_id.clone()) {
+                    self.save(&id, window, cx);
+                }
+            }
+            Target::Command(Command::CloseTab) => self.close_active(&CloseTab, window, cx),
+            Target::Command(Command::NextTab) => self.cycle(1, window, cx),
+            Target::Command(Command::PreviousTab) => self.cycle(-1, window, cx),
+        }
+    }
+
+    /// Opens a folder and the folders around it in the sidebar.
+    pub fn reveal_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        let mut end = 0;
+        for part in path.split('/') {
+            end += part.len();
+            self.open_folders.insert(path[..end].to_owned());
+            end += 1;
+        }
+        cx.notify();
+    }
+
+    fn quick_open(&mut self, _: &QuickOpen, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette(Mode::QuickOpen, window, cx);
+    }
+
+    fn command_palette(&mut self, _: &CommandPalette, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette(Mode::Commands, window, cx);
     }
 
     fn active_tab(&self) -> Option<&Tab> {
@@ -395,6 +469,9 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::close_active))
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
+            .on_action(cx.listener(Self::quick_open))
+            .on_action(cx.listener(Self::command_palette))
+            .relative()
             .size_full()
             .flex()
             .bg(Theme::background())
@@ -412,5 +489,25 @@ impl Render for Workbench {
                     .child(main)
                     .child(self.render_status(cx)),
             )
+            .when_some(self.palette().cloned(), |d, palette| {
+                d.child(
+                    deferred(
+                        div()
+                            .absolute()
+                            .size_full()
+                            .flex()
+                            .justify_center()
+                            .items_start()
+                            .pt(px(80.))
+                            .bg(gpui::hsla(0., 0., 0., 0.12))
+                            .child(palette)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| this.close_palette(window, cx)),
+                            ),
+                    )
+                    .with_priority(1),
+                )
+            })
     }
 }

@@ -98,3 +98,89 @@ fn a_note_changed_on_disk_is_not_overwritten() {
     let open_tabs = cx.update(|app| window.read(app).unwrap().tabs.len());
     assert_eq!(open_tabs, 1);
 }
+
+fn palette_titles(cx: &mut HeadlessAppContext, window: WindowHandle<Workbench>) -> Vec<String> {
+    cx.update(|app| {
+        let workbench = window.read(app).unwrap();
+        let palette = workbench.palette().expect("the palette is open").read(app);
+        palette.items.iter().map(|i| format!("{}: {}", i.group, i.title)).collect()
+    })
+}
+
+fn palette_is_open(cx: &mut HeadlessAppContext, window: WindowHandle<Workbench>) -> bool {
+    cx.update(|app| window.read(app).unwrap().palette().is_some())
+}
+
+#[test]
+fn quick_open_lists_recent_notes_and_opens_the_one_typed() {
+    let dir = vault();
+    let (mut cx, window) = open_workbench(dir.path());
+    press(&mut cx, window, if cfg!(target_os = "macos") { "cmd-p" } else { "ctrl-p" });
+    // Most recently changed first; no folders until something is typed.
+    assert_eq!(palette_titles(&mut cx, window), ["Notes: Ideas", "Notes: Plan", "Notes: alpha"]);
+
+    press(&mut cx, window, "p r o j");
+    assert_eq!(palette_titles(&mut cx, window), ["Notes: Ideas", "Folders: Projects"]);
+    press(&mut cx, window, "backspace backspace backspace l");
+    assert_eq!(palette_titles(&mut cx, window)[0], "Notes: Plan");
+    press(&mut cx, window, "enter");
+
+    assert!(!palette_is_open(&mut cx, window));
+    let titles =
+        cx.update(|app| window.read(app).unwrap().tabs.iter().map(|t| t.title.clone()).collect::<Vec<_>>());
+    assert_eq!(titles, ["Plan"]);
+    // Typing goes to the note again.
+    press(&mut cx, window, "x");
+    let text = cx.update(|app| window.read(app).unwrap().tabs[0].editor.read(app).doc.text.clone());
+    assert!(text.contains('x'), "{text:?}");
+}
+
+#[test]
+fn quick_open_reveals_a_folder_and_escape_closes_it() {
+    let dir = vault();
+    let (mut cx, window) = open_workbench(dir.path());
+    press(&mut cx, window, if cfg!(target_os = "macos") { "cmd-p" } else { "ctrl-p" });
+    press(&mut cx, window, "escape");
+    assert!(!palette_is_open(&mut cx, window));
+
+    press(&mut cx, window, if cfg!(target_os = "macos") { "cmd-p" } else { "ctrl-p" });
+    press(&mut cx, window, "p r o j down enter");
+    assert_eq!(labels(&mut cx, window), ["Projects", "  Ideas", "alpha", "Plan"]);
+}
+
+#[test]
+fn the_command_palette_runs_commands_and_goes_back_from_quick_open() {
+    let dir = vault();
+    let (mut cx, window) = open_workbench(dir.path());
+    open(&mut cx, window, "alpha");
+    open(&mut cx, window, "Plan");
+    let command_palette = if cfg!(target_os = "macos") { "cmd-k" } else { "ctrl-k" };
+
+    press(&mut cx, window, command_palette);
+    assert_eq!(palette_titles(&mut cx, window)[0], "Commands: Quick Open");
+    // Quick Open from the commands; Escape goes back to them, and again closes the palette.
+    press(&mut cx, window, "enter");
+    assert_eq!(palette_titles(&mut cx, window)[0], "Notes: Ideas");
+    press(&mut cx, window, "escape");
+    assert_eq!(palette_titles(&mut cx, window)[0], "Commands: Quick Open");
+    press(&mut cx, window, "escape");
+    assert!(!palette_is_open(&mut cx, window));
+
+    press(&mut cx, window, command_palette);
+    press(&mut cx, window, "c l o s e enter");
+    let titles =
+        cx.update(|app| window.read(app).unwrap().tabs.iter().map(|t| t.title.clone()).collect::<Vec<_>>());
+    assert_eq!(titles, ["alpha"]);
+}
+
+#[test]
+fn closing_the_palette_gives_the_keyboard_back_to_the_note() {
+    let dir = vault();
+    let (mut cx, window) = open_workbench(dir.path());
+    open(&mut cx, window, "alpha");
+    press(&mut cx, window, if cfg!(target_os = "macos") { "cmd-p" } else { "ctrl-p" });
+    press(&mut cx, window, "q escape y");
+    let text = cx.update(|app| window.read(app).unwrap().tabs[0].editor.read(app).doc.text.clone());
+    assert_eq!(text.matches('y').count(), 1, "{text:?}");
+    assert!(!text.contains('q'), "{text:?}");
+}
