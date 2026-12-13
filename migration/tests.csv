@@ -838,10 +838,10 @@ editor-ai,unit,src/components/hackmd-live-preview/ai-inline/extension.test.ts,"i
 editor-ai,unit,src/components/hackmd-live-preview/ai-inline/extension.test.ts,inline AI editor extension > keeps a preview when the note changes elsewhere and drops it when its text is edited,todo,
 editor-ai,unit,src/components/hackmd-live-preview/ai-inline/extension.test.ts,inline AI editor extension > discards with Escape and ignores answers from an older session,todo,
 editor-ai,unit,src/components/hackmd-live-preview/ai-inline/extension.test.ts,inline AI editor extension > targets the whole note when nothing is selected,todo,
-editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,"getPanelSpacerPositions > spaces panels from touching lines, with one gap between touching panels",todo,
-editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > adds nothing where a blank line already separates the panel,todo,
-editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > spaces blockquotes and alerts from touching lines,todo,
-editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > leaves fences inside a container alone,todo,
+editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,"getPanelSpacerPositions > spaces panels from touching lines, with one gap between touching panels",done,crates/markdown/src/panels.rs::spaces_panels_from_touching_lines_with_one_gap_between_panels
+editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > adds nothing where a blank line already separates the panel,done,crates/markdown/src/panels.rs::adds_nothing_where_a_blank_line_separates_the_panel
+editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > spaces blockquotes and alerts from touching lines,done,crates/markdown/src/panels.rs::spaces_blockquotes_and_alerts_from_touching_lines
+editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > leaves fences inside a container alone,done,crates/markdown/src/panels.rs::leaves_fences_inside_a_container_alone
 editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > labels fences by language and finds their closing line,done,crates/markdown/src/code/tests.rs::labels_fences_by_language_and_finds_their_closing_line
 editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,"getCodeFences > numbers lines like HackMD, continuing =+ from the previous numbered fence",done,crates/markdown/src/code/tests.rs::numbers_lines_like_hackmd_continuing_from_the_previous_numbered_fence
 editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > gives each line its role in the panel,done,crates/markdown/src/code/tests.rs::gives_each_line_its_role_in_the_panel
@@ -927,17 +927,17 @@ editor-preview,unit,src/components/hackmd-live-preview/hackmd-preview-theme-sect
 editor-preview,unit,src/components/hackmd-live-preview/hackmd-preview-theme.test.ts,HackMD preview theme > reuses the generated extension for each resolved mode,todo,
 editor-preview,unit,src/components/hackmd-live-preview/hackmd-preview-theme.test.ts,HackMD preview theme > marks %s mode with the matching CodeMirror dark theme facet,todo,
 editor-preview,unit,src/components/hackmd-live-preview/hackmd-preview-theme.test.ts,"HackMD preview theme > reconfigures the theme without changing document, selection, or undo history",todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps empty cells and escaped pipes when splitting rows,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > serializes uneven rows without dropping columns,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps the delimiter cells as written,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps body cells beyond the header width,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,image figures > draws a figure for an image line but never inside code or front matter,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,"applyImageSize > renders a given width as the image width, scaling small images up",todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,"applyImageSize > supports percentage widths and pixel heights, and ignores percentage heights",todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,applyImageSize > reserves the cached natural size for unsized images,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,HFM document index > indexes %i lines in one shared pass,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,HFM document index > reuses the index for selection-only transactions,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,"HFM document index > keeps image offsets across blank lines, Unicode and a trailing newline",todo,
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps empty cells and escaped pipes when splitting rows,done,crates/markdown/src/tables.rs::keeps_empty_cells_and_escaped_pipes_when_splitting_rows
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > serializes uneven rows without dropping columns,done,crates/markdown/src/tables.rs::serializes_uneven_rows_without_dropping_columns
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps the delimiter cells as written,done,crates/markdown/src/tables.rs::keeps_the_delimiter_cells_as_written
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-tables.test.ts,HackMD table widget model helpers > keeps body cells beyond the header width,done,crates/markdown/src/tables.rs::keeps_body_cells_beyond_the_header_width
+editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,image figures > draws a figure for an image line but never inside code or front matter,done,crates/markdown/src/index/tests.rs::draws_figures_for_image_lines_but_not_in_code_or_front_matter
+editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,"applyImageSize > renders a given width as the image width, scaling small images up",done,crates/markdown/src/index/tests.rs::draws_a_given_width_even_past_a_small_natural_size (adapted: image_box replaces setting the <img> size)
+editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,"applyImageSize > supports percentage widths and pixel heights, and ignores percentage heights",done,crates/markdown/src/index/tests.rs::supports_percentage_widths_and_pixel_heights_and_ignores_percentage_heights (adapted: image_box replaces setting the <img> size)
+editor-preview,unit,src/components/hackmd-live-preview/hfm-blocks.test.ts,applyImageSize > reserves the cached natural size for unsized images,done,crates/markdown/src/index/tests.rs::reserves_the_natural_size_for_unsized_images (adapted: image_box replaces setting the <img> size)
+editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,HFM document index > indexes %i lines in one shared pass,done,crates/markdown/src/index/tests.rs::indexes_large_notes_in_one_pass
+editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,HFM document index > reuses the index for selection-only transactions,todo,Editor caching and viewport; ported with the editor
+editor-preview,unit,src/components/hackmd-live-preview/hfm-document-index.test.ts,"HFM document index > keeps image offsets across blank lines, Unicode and a trailing newline",done,crates/markdown/src/index/tests.rs::keeps_image_offsets_across_blank_lines_unicode_and_a_trailing_newline
 editor-preview,unit,src/components/hackmd-live-preview/hfm-images.test.ts,parseMarkdownImage > follows the HackMD image size grammar,done,crates/markdown/src/hfm/images/tests.rs::follows_the_hackmd_image_size_grammar
 editor-preview,unit,src/components/hackmd-live-preview/hfm-images.test.ts,parseMarkdownImage > rejects size forms HackMD does not render as images,done,crates/markdown/src/hfm/images/tests.rs::rejects_size_forms_hackmd_does_not_render
 editor-preview,unit,src/components/hackmd-live-preview/hfm-images.test.ts,parseMarkdownImage > reads titles in every CommonMark quote style,done,crates/markdown/src/hfm/images/tests.rs::reads_titles_in_every_commonmark_quote_style
@@ -993,9 +993,9 @@ editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,"bul
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,"note embed cards > shows a card under each embed and preview line, keeping the source text",todo,
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,note embed cards > leaves embed lines inside code as text,todo,
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,note embed cards > follows edits to the document,todo,
-editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > decorates only the requested lines while retaining document offsets,todo,
-editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > keeps single-line replace decorations as a single range,todo,
-editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > splits multi-line replace decorations into single-line ranges,todo,
+editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > decorates only the requested lines while retaining document offsets,todo,Editor caching and viewport; ported with the editor
+editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > keeps single-line replace decorations as a single range,dropped,Splits CodeMirror replace decorations per line; the native editor draws each line itself
+editor-preview,unit,src/components/hackmd-live-preview/preview-ranges.test.ts,live-preview range helpers > splits multi-line replace decorations into single-line ranges,dropped,Splits CodeMirror replace decorations per line; the native editor draws each line itself
 editor-preview,unit,src/components/hackmd-live-preview/rich-preview-adapters.test.ts,rich-preview-adapters > renders inline math with KaTeX markup,todo,
 editor-preview,unit,src/components/hackmd-live-preview/rich-preview-adapters.test.ts,rich-preview-adapters > renders display math with KaTeX display markup,todo,
 editor-preview,unit,src/components/hackmd-live-preview/rich-preview-adapters.test.ts,rich-preview-adapters > keeps invalid TeX renderable without throwing,todo,

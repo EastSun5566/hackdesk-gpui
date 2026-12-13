@@ -105,5 +105,7 @@ fn gives_each_line_its_role_in_the_panel() {
             LineRole::Footer,
         ]
     );
+    // A lone opener is not its own closer.
+    assert!(!fences("```")[0].closed);
     assert_eq!(code_fence_lines(code_fences("a\n```\nb\n```").values()), [2, 3, 4].into());
 }

@@ -18,7 +18,10 @@
 pub mod code;
 pub mod display;
 pub mod hfm;
+pub mod index;
 pub mod lists;
+pub mod panels;
+pub mod tables;
 
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::ops::Range;
