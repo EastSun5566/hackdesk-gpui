@@ -8,7 +8,7 @@ Vulkan driver). Nothing has been tried on macOS yet.
 
 ### 1. Hide Markdown syntax on lines without the cursor, and still map the cursor and clicks to the source: works
 
-- `display.rs` splits each line into pieces that are kept, hidden or replaced (`-` becomes `•`).
+- `display.rs` (now in `crates/markdown`) splits each line into pieces that are kept, hidden or replaced (`-` becomes `•`).
   Each piece records its source range and its display range, so offsets convert both ways. This
   is about 100 lines of pure functions that can be tested alone.
 - Checked with real text shaping (`tests/editor.rs`):

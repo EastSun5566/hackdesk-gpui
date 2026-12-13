@@ -84,8 +84,8 @@ so most behaviour can be ported and tested before there is any UI for it.
 | `agent-bridge` | The local server agents use to read notes and propose edits | agent-bridge |
 | `app` | GPUI views, windows, menus, shortcuts, OS integration | tabs-panes-windows, navigation-and-shortcuts, quick-capture, app-and-os, dictation, and the UI side of every other area |
 
-The prototype's `src/document.rs`, `src/markdown.rs` and `src/display.rs` become the start of
-`document` and `markdown`.
+The prototype's document, Markdown analysis and display map now live in `crates/document` and
+`crates/markdown`; the root crate keeps the GPUI editor.
 
 ## Order
 

@@ -1,7 +1,7 @@
 //! From one source line to the text that is drawn, and back.
 //!
 //! On the line with the cursor (the "active" line), the source is shown as typed, with its
-//! Markdown punctuation dimmed. On every other line the punctuation found by `markdown.rs` is
+//! Markdown punctuation dimmed. On every other line the punctuation found by the analysis is
 //! hidden, or replaced (`-` becomes `•`).
 //!
 //! Because the drawn text differs from the source, every `DisplayLine` keeps a list of `Piece`s
@@ -12,7 +12,7 @@
 //!
 //! All offsets here are byte offsets relative to the start of the line.
 
-use crate::markdown::{Analysis, Inline, LineInfo};
+use crate::{Analysis, Inline, LineInfo};
 use std::ops::Range;
 
 /// The look of a run of display text. `editor.rs` turns it into a GPUI `TextRun`.
@@ -181,7 +181,7 @@ fn style_at(spans: &[(Range<usize>, Inline)], at: usize) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::markdown::{analyze, line_ranges};
+    use crate::{analyze, line_ranges};
 
     fn line(text: &str, n: usize, active: bool) -> DisplayLine {
         let a = analyze(text);

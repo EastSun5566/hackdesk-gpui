@@ -6,7 +6,7 @@
 //! - `lines`: the block each source line belongs to (heading, quote, code, ...), which sets its
 //!   font size and background.
 //! - `spans`: inline styles over byte ranges of the source (bold, italic, link text, ...).
-//! - `syntax`: byte ranges of Markdown punctuation (`**`, `# `, `](url)`, ...). `display.rs` hides
+//! - `syntax`: byte ranges of Markdown punctuation (`**`, `# `, `](url)`, ...). [`display`] hides
 //!   them on every line except the one with the cursor.
 //!
 //! The parser is pulldown-cmark. Its `into_offset_iter` gives each event the byte range it covers
@@ -14,6 +14,8 @@
 //!
 //! The rule for inline syntax is simple: for a tag such as `**bold**` or `[text](url)`, everything
 //! between the tag's own range and the range of its children is syntax.
+
+pub mod display;
 
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::ops::Range;

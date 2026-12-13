@@ -36,9 +36,9 @@ them bottom-up:
 
 | File | What it does |
 |---|---|
-| `src/document.rs` | The source text, the selection and undo (whole snapshots). No GUI. |
-| `src/markdown.rs` | Runs pulldown-cmark and records, per line, the block (heading level, quote, code), and, as byte ranges, the inline styles and the syntax to hide. |
-| `src/display.rs` | Turns one source line into the text that is drawn, and keeps a map between source and display offsets so clicks and the cursor land on the right byte. |
+| `crates/document` | The source text, the selection and undo (whole snapshots). No GUI. |
+| `crates/markdown` | Runs pulldown-cmark and records, per line, the block (heading level, quote, code), and, as byte ranges, the inline styles and the syntax to hide. |
+| `crates/markdown/src/display.rs` | Turns one source line into the text that is drawn, and keeps a map between source and display offsets so clicks and the cursor land on the right byte. |
 | `src/rich.rs` | Draws Mermaid (pele-rs) and display math (katex-native) to images. |
 | `src/editor.rs` | The GPUI view: key actions, mouse, the input method (IME) handler, and a custom element that shapes each line in view at its own font size, paints it with any diagram or formula below it, and remembers the layout for hit-testing. |
 
