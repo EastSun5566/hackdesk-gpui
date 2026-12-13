@@ -2919,6 +2919,7 @@ dependencies = [
  "hackdesk-document",
  "hackdesk-markdown",
  "image",
+ "jiff",
  "katex-native",
  "pele-rs",
  "raw-window-handle",

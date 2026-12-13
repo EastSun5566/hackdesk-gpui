@@ -168,6 +168,10 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
     rules that read the syntax tree: pairing a mark typed where a syntax node starts, and not
     pairing a quote inside a string. A same-character mark pairs between non-word characters.
   - Undo forgets which closers were added; CodeMirror maps them through the undo.
+  - The GPUI editor's menu (`src/completion.rs`) uses CodeMirror's default keys: Ctrl-Space
+    (and Alt-` on macOS) opens it, Up and Down move, Enter applies, Escape closes. Page Up and
+    Page Down are not bound. The menu shows eight rows around the pick instead of scrolling.
+  - Paste formats are not wired into the editor yet.
   - Not ported yet: the editor's own tests (most of `MarkdownEditor.test.tsx`: widgets, editor
     modes, search, the active line), rich previews (math, Mermaid, CSV), syntax highlighting and
     local image URLs. They need the GPUI editor and come with it.

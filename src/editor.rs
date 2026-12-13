@@ -8,21 +8,26 @@
 //!   the result (`Layout`) so clicks and the cursor can be mapped between pixels and source
 //!   offsets. Quiet's `src/editor/text.rs` does the same per block.
 //!
+//! The completion menu (`Menu`) floats under the word being completed. While it is open, Up,
+//! Down, Enter and Escape act on it instead of the text.
+//!
 //! Each frame re-parses nothing: `analysis` is refreshed after each edit, in `changed`.
 //! Only lines in view (and the cursor's line) are shaped. Other lines take the height they had
 //! when last shaped, or one row if they never were, so a long note costs what a screenful does.
 
+use crate::completion::Menu;
 use crate::display::{DisplayLine, Style as RunStyle};
 use crate::document::Document;
+use crate::document::completions::{self, Host, LocalTime};
 use crate::markdown::{self, Analysis, Block, RichKind};
 use crate::rich::{self, Picture};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
     EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId, Hsla,
-    InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Render, SharedString, StrikethroughStyle, Style, TextAlign, TextRun, UTF16Selection,
-    UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point, prelude::*, px, relative, rgb,
-    size,
+    InspectorElementId, IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Render, SharedString, StrikethroughStyle, Style, TextAlign, TextRun,
+    UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, anchored, deferred, div, fill, font, point,
+    prelude::*, px, relative, rgb, size,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -54,8 +59,51 @@ actions!(
         Undo,
         Redo,
         Save,
+        ShowCompletions,
+        CloseCompletions,
     ]
 );
+
+/// `secondary!("s")` is Cmd-S on macOS and Ctrl-S elsewhere.
+macro_rules! secondary {
+    ($keys:literal) => {
+        if cfg!(target_os = "macos") { concat!("cmd-", $keys) } else { concat!("ctrl-", $keys) }
+    };
+}
+
+/// The editor's key bindings.
+pub fn bind_keys(cx: &mut App) {
+    let editor = Some("Editor");
+    cx.bind_keys([
+        KeyBinding::new("backspace", Backspace, editor),
+        KeyBinding::new("delete", Delete, editor),
+        KeyBinding::new("enter", Enter, editor),
+        KeyBinding::new("tab", Tab, editor),
+        KeyBinding::new("left", Left, editor),
+        KeyBinding::new("right", Right, editor),
+        KeyBinding::new("up", Up, editor),
+        KeyBinding::new("down", Down, editor),
+        KeyBinding::new("shift-left", SelectLeft, editor),
+        KeyBinding::new("shift-right", SelectRight, editor),
+        KeyBinding::new("shift-up", SelectUp, editor),
+        KeyBinding::new("shift-down", SelectDown, editor),
+        KeyBinding::new("home", Home, editor),
+        KeyBinding::new("end", End, editor),
+        KeyBinding::new(secondary!("left"), Home, editor),
+        KeyBinding::new(secondary!("right"), End, editor),
+        KeyBinding::new(secondary!("a"), SelectAll, editor),
+        KeyBinding::new(secondary!("c"), Copy, editor),
+        KeyBinding::new(secondary!("x"), Cut, editor),
+        KeyBinding::new(secondary!("v"), Paste, editor),
+        KeyBinding::new(secondary!("z"), Undo, editor),
+        KeyBinding::new(secondary!("shift-z"), Redo, editor),
+        KeyBinding::new(secondary!("s"), Save, editor),
+        // CodeMirror's completion keys: Ctrl-Space on every platform, and Alt-` on macOS.
+        KeyBinding::new("ctrl-space", ShowCompletions, editor),
+        KeyBinding::new("alt-`", ShowCompletions, editor),
+        KeyBinding::new("escape", CloseCompletions, editor),
+    ]);
+}
 
 /// Colours and sizes in one place. Light mode only, for now.
 pub struct Theme;
@@ -126,6 +174,27 @@ pub struct Editor {
     pictures: RefCell<HashMap<PictureKey, Result<Picture, String>>>,
     /// Heights of lines shaped earlier, for laying out lines that are not in view.
     heights: RefCell<Heights>,
+    /// The open completion menu.
+    menu: Option<Menu>,
+    /// What completions read from the app: notes, tags, the user's name, the time.
+    host: Box<dyn Host>,
+}
+
+/// The host of a lone editor: it knows only the local time.
+struct LocalHost;
+
+impl Host for LocalHost {
+    fn now(&self) -> LocalTime {
+        let now = jiff::Zoned::now();
+        let part = |n: i8| n as u32;
+        LocalTime {
+            year: now.year().into(),
+            month: part(now.month()),
+            day: part(now.day()),
+            hour: part(now.hour()),
+            minute: part(now.minute()),
+        }
+    }
 }
 
 /// Line heights by a hash of everything that decides them (text, block, cursor on it), at one
@@ -148,9 +217,11 @@ impl Heights {
 impl Editor {
     pub fn new(text: String, path: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let analysis = markdown::analyze(&text);
+        let mut doc = Document::new(text);
+        doc.move_to(markdown::index::initial_cursor(&doc.text), false);
         Self {
             focus_handle: cx.focus_handle(),
-            doc: Document::new(text),
+            doc,
             path,
             analysis,
             layout: None,
@@ -159,11 +230,24 @@ impl Editor {
             dirty: false,
             pictures: RefCell::default(),
             heights: RefCell::default(),
+            menu: None,
+            host: Box::new(LocalHost),
         }
     }
 
-    /// Call after the text changed.
+    /// Lets completions read notes, tags and the user from the app.
+    pub fn set_completion_host(&mut self, host: Box<dyn Host>) {
+        self.host = host;
+    }
+
+    /// The open completion menu.
+    pub fn menu(&self) -> Option<&Menu> {
+        self.menu.as_ref()
+    }
+
+    /// Call after the text changed. Closes the completion menu; typing reopens it after.
     fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
         self.analysis = markdown::analyze(&self.doc.text);
         // Forget pictures of blocks that are gone or changed.
         let blocks = &self.analysis.blocks;
@@ -178,6 +262,7 @@ impl Editor {
 
     /// Call after only the selection changed.
     fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
         window.notify_text_selection_changed(&self.focus_handle);
         cx.notify();
     }
@@ -185,14 +270,20 @@ impl Editor {
     // Key actions.
 
     fn backspace(&mut self, _: &Backspace, w: &mut Window, cx: &mut Context<Self>) {
+        let menu = self.menu.take();
         self.doc.backspace();
         self.changed(w, cx);
+        // Deleting filters an open menu again, but does not open one.
+        self.menu = menu.and_then(|m| m.refresh(&self.doc.text, self.doc.cursor(), &*self.host));
     }
     fn delete(&mut self, _: &Delete, w: &mut Window, cx: &mut Context<Self>) {
         self.doc.delete();
         self.changed(w, cx);
     }
     fn enter(&mut self, _: &Enter, w: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.is_some() {
+            return self.accept(w, cx);
+        }
         self.doc.insert("\n");
         self.changed(w, cx);
     }
@@ -221,9 +312,17 @@ impl Editor {
         self.moved(w, cx);
     }
     fn up(&mut self, _: &Up, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(menu) = &mut self.menu {
+            menu.select(-1);
+            return cx.notify();
+        }
         self.vertical(-1, false, w, cx);
     }
     fn down(&mut self, _: &Down, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(menu) = &mut self.menu {
+            menu.select(1);
+            return cx.notify();
+        }
         self.vertical(1, false, w, cx);
     }
     fn select_up(&mut self, _: &SelectUp, w: &mut Window, cx: &mut Context<Self>) {
@@ -280,6 +379,87 @@ impl Editor {
             }
             cx.notify();
         }
+    }
+
+    // Completions.
+
+    fn show_completions(&mut self, _: &ShowCompletions, _: &mut Window, cx: &mut Context<Self>) {
+        self.menu = Menu::open(&self.doc.text, self.doc.cursor(), true, &*self.host);
+        cx.notify();
+    }
+    fn close_completions(&mut self, _: &CloseCompletions, _: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() {
+            cx.notify();
+        } else {
+            cx.propagate();
+        }
+    }
+
+    /// Applies the picked option. Some options lead on to more, like `{%hackmd ` to notes.
+    fn accept(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = self.menu.take() else { return };
+        let applied = completions::apply(&mut self.doc, menu.chosen(), &*self.host);
+        self.changed(w, cx);
+        if applied.reopen {
+            self.menu = Menu::open(&self.doc.text, self.doc.cursor(), true, &*self.host);
+        }
+    }
+
+    fn click_option(&mut self, index: usize, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(menu) = &mut self.menu {
+            menu.selected = index;
+            self.accept(w, cx);
+        }
+    }
+
+    /// The menu, hung under the start of the word it completes. It shows a window of rows around
+    /// the pick.
+    fn render_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        const ROWS: usize = 8;
+        let menu = self.menu.as_ref()?;
+        let (caret, row_height) = self.caret_position(menu.anchor())?;
+        let first = menu.selected.saturating_sub(ROWS - 1).min(menu.items.len().saturating_sub(ROWS));
+        let rows = menu.items.iter().enumerate().skip(first).take(ROWS).map(|(i, item)| {
+            let c = &item.completion;
+            div()
+                .id(i)
+                .flex()
+                .gap(px(16.))
+                .justify_between()
+                .px(px(8.))
+                .py(px(2.))
+                .rounded(px(4.))
+                .when(i == menu.selected, |row| row.bg(Theme::selection()))
+                .child(SharedString::from(c.display_label.clone().unwrap_or_else(|| c.label.clone())))
+                .child(div().text_color(Theme::muted()).child(SharedString::from(c.detail.clone())))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |editor, _, w, cx| {
+                        cx.stop_propagation();
+                        editor.click_option(i, w, cx);
+                    }),
+                )
+        });
+        Some(deferred(
+            anchored().position(point(caret.x, caret.y + row_height)).snap_to_window().child(
+                div()
+                    .id("completions")
+                    .occlude()
+                    .min_w(px(200.))
+                    .max_w(px(420.))
+                    .p(px(4.))
+                    .bg(Theme::background())
+                    .border_1()
+                    .border_color(Theme::quote_bar())
+                    .rounded(px(6.))
+                    .shadow_md()
+                    .font_family(Theme::sans())
+                    .text_size(px(14.))
+                    .text_color(Theme::text())
+                    .cursor(CursorStyle::Arrow)
+                    .children(rows),
+            ),
+        ))
     }
 
     /// Move the cursor one visual row up (-1) or down (1), keeping its x.
@@ -386,6 +566,8 @@ impl Render for Editor {
             .on_action(cx.listener(Self::undo))
             .on_action(cx.listener(Self::redo))
             .on_action(cx.listener(Self::save))
+            .on_action(cx.listener(Self::show_completions))
+            .on_action(cx.listener(Self::close_completions))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
@@ -398,6 +580,7 @@ impl Render for Editor {
                     .py(px(32.))
                     .child(EditorElement { editor: cx.entity() }),
             )
+            .children(self.render_menu(cx))
     }
 }
 
@@ -464,7 +647,13 @@ impl EntityInputHandler for Editor {
         } else {
             self.doc.insert(text)
         }
+        let menu = self.menu.take();
         self.changed(w, cx);
+        let (text, pos, host) = (&self.doc.text, self.doc.cursor(), &*self.host);
+        self.menu = match menu {
+            Some(menu) => menu.refresh(text, pos, host),
+            None => Menu::open(text, pos, false, host),
+        };
     }
 
     /// IME composition in progress: replace and keep the new text marked (underlined).

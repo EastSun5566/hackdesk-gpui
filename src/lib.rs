@@ -8,6 +8,7 @@
 //!   hidden, and offsets both ways.
 //!
 //! This crate adds the GPUI parts:
+//! - `completion`: the completion menu's state.
 //! - `editor`: the GPUI view and element that draw it all and take input.
 //! - `rich`: Mermaid diagrams and math drawn as pictures.
 
@@ -15,5 +16,6 @@ pub use hackdesk_document as document;
 pub use hackdesk_markdown as markdown;
 pub use hackdesk_markdown::display;
 
+pub mod completion;
 pub mod editor;
 pub mod rich;

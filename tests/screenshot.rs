@@ -10,10 +10,18 @@ use std::path::PathBuf;
 
 /// Render the sample with the cursor at the start of `cursor_at` and save it as `name`.png.
 fn shoot(name: &str, cursor_at: &str) {
+    shoot_after_keys(name, cursor_at, "");
+}
+
+/// Like `shoot`, after pressing `keys` (see `common::press`).
+fn shoot_after_keys(name: &str, cursor_at: &str, keys: &'static str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(root.join("fixtures/sample.md")).unwrap();
     let cursor = text.find(cursor_at).expect("cursor text is in the sample");
     let (mut cx, window) = common::open(&text, cursor);
+    if !keys.is_empty() {
+        common::press(&mut cx, window, keys);
+    }
 
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
     let dir = root.join(".local/shots");
@@ -29,4 +37,5 @@ fn screenshots() {
     shoot("cursor-in-heading", "Lists");
     shoot("cursor-in-cjk", "這是一段中文");
     shoot("cursor-in-mermaid", "  A[打開筆記]");
+    shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
 }
