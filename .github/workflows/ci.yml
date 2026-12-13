@@ -17,6 +17,9 @@ env:
   CARGO_TERM_COLOR: always
   # Incremental builds only help local work; in CI they make the cache bigger.
   CARGO_INCREMENTAL: 0
+  # Debug info is most of each test binary's size; without it the runner keeps enough disk to
+  # link them all.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   fmt:
