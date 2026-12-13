@@ -2901,6 +2901,10 @@ dependencies = [
 name = "hackdesk-document"
 version = "0.1.0"
 dependencies = [
+ "emojis",
+ "hackdesk-markdown",
+ "pulldown-cmark",
+ "regex",
  "unicode-segmentation",
 ]
 

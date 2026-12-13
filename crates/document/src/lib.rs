@@ -7,6 +7,8 @@
 //! Undo keeps whole snapshots, as Quiet does: simple, and cheap enough for notes. Typing that
 //! follows typing is merged into one undo step.
 
+pub mod completions;
+
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 

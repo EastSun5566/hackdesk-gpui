@@ -8,3 +8,7 @@ publish = false
 
 [dependencies]
 unicode-segmentation = "1.14.0"
+hackdesk-markdown = { path = "../markdown" }
+pulldown-cmark = { version = "0.13", default-features = false }
+regex = "1"
+emojis = "0.7"
