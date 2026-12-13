@@ -463,60 +463,60 @@ hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,prefe
 hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > leaves Chromium's choice on %s,todo,
 hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > keeps an explicit --password-store,todo,
 hackmd-account-and-api,unit,electron/src/main/linux-password-store.test.ts,preferSecretServiceOnUnrecognizedDesktop > does nothing on %s,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans markdown notes, ignores hidden metadata, and rebuilds a manifest",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans with filesystem calls per folder and note, not per file or path segment",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > skips notes whose folder is swapped for a symlink after the folder was checked,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > creates notes with collision-safe names and preserves stable IDs after reads,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > loads note-relative images, URL-encoded filenames and parent folders without scanning notes",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > rejects unsafe paths, missing or non-image files and oversized images",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects symlink images and symlink directories,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > rejects stale note paths and vault identities, including a vault forgotten during a read",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > reads, saves and renames a note in a configured folder that is not active",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > creates notes and folders in the folder a call names, not the active one",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > measures what choosing a folder would scan, and stops at the limit",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not return an image that changes during its read,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > preserves IDs for external rename, move and folder rename across scans and reads",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rescans stale manifest paths inside read and write operations before watcher delivery,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > keeps a moved note ID when its old path is recreated with %s,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > does not confuse identical-content notes, copies, or delete-and-create operations",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > never matches hard links or a rename with changed content,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > keeps same-path IDs through normal edits and atomic replacement, then uses the refreshed identity for moves",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > does not guess missing or invalid file identities, but fills them on a successful same-path scan: %j",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > upgrades legacy manifest entries without changing IDs,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > skips an oversized Markdown file without hiding the rest of the vault, and keeps its ID",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > retries an unstable scan once and never writes a partial manifest,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > bounds overlapping file reads while still scanning every note,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > drains started reads before a failed scan releases the vault queue,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects stale writes when the file changed on disk,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > writes atomically when the expected revision matches,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > saves a changed title and content in one operation,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not rename a note when its content cannot be written,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > moves deleted notes to the provided trash implementation,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > reveals only paths inside the active local vault,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > imports attachments beside the note and returns an encoded relative link,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > fails explicitly when the manifest is corrupt,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > returns the created folder identity when another parent has the same folder name,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects ignored folder names before changing the filesystem,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects root folder mutations for %j before changing files,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects reserved folder name %j before creating or renaming,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects a child path that resolves to the canonical vault root,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects dot segments in mutation parent paths before changing files,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > allows creating at the root and moving children into it,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > preserves descendant note ids when a folder is renamed,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > serializes scans and manifest mutations for the same vault,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > continues queued vault operations after an earlier operation fails,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > ignores scanner-excluded directories without scheduling a scan,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > keeps conservative debounced scans for event filename %s,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > refreshes once after filesystem events arrive while the watcher is paused,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects mutations through a symlink inside the vault,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects linked destinations before creating directories or moving notes,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects a linked attachment directory without writing outside the vault,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects linked manifest storage without changing external metadata,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects symlink aliases inside the vault and linked folder deletion,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not recreate a missing configured vault path,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > browses folders for the in-app picker, resolving links and sorting dotfiles last",todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects picker paths that are not openable folders,todo,
-local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > creates one folder for the in-app picker and rejects the rest,todo,
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans markdown notes, ignores hidden metadata, and rebuilds a manifest",done,crates/vault/src/service/tests.rs::a_scan_lists_notes_skips_metadata_and_writes_the_manifest
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > scans with filesystem calls per folder and note, not per file or path segment",done,crates/vault/src/service/tests.rs::a_scan_makes_calls_per_folder_and_note_not_per_file_or_segment
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > skips notes whose folder is swapped for a symlink after the folder was checked,done,crates/vault/src/service/tests.rs::notes_in_a_folder_swapped_for_a_link_mid_scan_are_not_read
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > creates notes with collision-safe names and preserves stable IDs after reads,done,crates/vault/src/service/tests.rs::new_notes_get_free_names_and_keep_their_ids
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > loads note-relative images, URL-encoded filenames and parent folders without scanning notes",done,crates/vault/src/service/tests.rs::images_load_relative_to_the_note_without_reading_notes
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > rejects unsafe paths, missing or non-image files and oversized images",done,crates/vault/src/service/tests.rs::unsafe_missing_non_image_and_oversized_images_are_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects symlink images and symlink directories,done,crates/vault/src/service/tests.rs::images_through_links_are_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > rejects stale note paths and vault identities, including a vault forgotten during a read",done,crates/vault/src/service/tests.rs::stale_image_contexts_are_refused_even_mid_read
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > reads, saves and renames a note in a configured folder that is not active",done,crates/vault/src/service/tests.rs::notes_in_a_configured_folder_that_is_not_active_still_work
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > creates notes and folders in the folder a call names, not the active one",done,crates/vault/src/service/tests.rs::calls_that_name_a_folder_use_it_not_the_active_one
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > measures what choosing a folder would scan, and stops at the limit",done,crates/vault/src/service/tests.rs::measuring_counts_what_a_scan_would_read_and_stops_at_the_limit
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not return an image that changes during its read,done,crates/vault/src/service/tests.rs::an_image_that_changes_while_read_is_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > preserves IDs for external rename, move and folder rename across scans and reads",done,crates/vault/src/service/tests.rs::ids_survive_renames_and_moves_made_outside_hackdesk
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rescans stale manifest paths inside read and write operations before watcher delivery,done,crates/vault/src/service/tests.rs::reads_and_writes_rescan_a_stale_path
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > keeps a moved note ID when its old path is recreated with %s,done,crates/vault/src/service/tests.rs::a_moved_note_keeps_its_id_when_its_old_path_is_reused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > does not confuse identical-content notes, copies, or delete-and-create operations",done,crates/vault/src/service/tests.rs::identical_content_copies_and_recreated_files_get_their_own_ids
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > never matches hard links or a rename with changed content,done,crates/vault/src/service/tests.rs::hard_links_and_edited_renames_never_match
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > keeps same-path IDs through normal edits and atomic replacement, then uses the refreshed identity for moves",done,crates/vault/src/service/tests.rs::edits_and_atomic_replacement_keep_the_id_and_refresh_the_identity
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > does not guess missing or invalid file identities, but fills them on a successful same-path scan: %j",done,crates/vault/src/service/tests.rs::missing_or_invalid_identities_are_never_guessed_but_get_filled
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > upgrades legacy manifest entries without changing IDs,done,crates/vault/src/service/tests.rs::legacy_manifest_entries_are_upgraded_and_keep_their_ids
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > skips an oversized Markdown file without hiding the rest of the vault, and keeps its ID",done,crates/vault/src/service/tests.rs::an_oversized_note_is_skipped_alone_and_keeps_its_id
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > retries an unstable scan once and never writes a partial manifest,done,crates/vault/src/service/tests.rs::an_unstable_scan_retries_once_and_writes_no_manifest
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > bounds overlapping file reads while still scanning every note,done,crates/vault/src/service/tests.rs::at_most_16_notes_are_read_at_once
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > drains started reads before a failed scan releases the vault queue,done,crates/vault/src/service/tests.rs::a_failed_scan_waits_for_started_reads
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects stale writes when the file changed on disk,done,crates/vault/src/service/tests.rs::a_save_is_refused_when_the_file_changed_on_disk
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > writes atomically when the expected revision matches,done,crates/vault/src/service/tests.rs::a_save_writes_when_the_revision_matches
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > saves a changed title and content in one operation,done,crates/vault/src/service/tests.rs::a_save_can_rename_too
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not rename a note when its content cannot be written,done,crates/vault/src/service/tests.rs::a_failed_save_does_not_rename
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > moves deleted notes to the provided trash implementation,done,crates/vault/src/service/tests.rs::deleted_notes_go_to_the_trash_given
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > reveals only paths inside the active local vault,done,crates/vault/src/service/tests.rs::only_paths_inside_the_folder_are_revealed
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > imports attachments beside the note and returns an encoded relative link,done,crates/vault/src/service/tests.rs::attachments_go_beside_the_note_with_an_encoded_link
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > fails explicitly when the manifest is corrupt,done,crates/vault/src/service/tests.rs::a_corrupt_manifest_is_an_error
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > returns the created folder identity when another parent has the same folder name,done,crates/vault/src/service/tests.rs::a_created_folder_is_found_by_its_full_path
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects ignored folder names before changing the filesystem,done,crates/vault/src/service/tests.rs::skipped_folder_names_are_refused_before_any_change
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects root folder mutations for %j before changing files,done,crates/vault/src/service/tests.rs::the_root_itself_cannot_be_renamed_moved_or_deleted
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects reserved folder name %j before creating or renaming,done,crates/vault/src/service/tests.rs::dot_names_are_refused_before_creating_or_renaming
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects a child path that resolves to the canonical vault root,done,crates/vault/src/service/tests.rs::a_child_that_resolves_to_the_root_is_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects dot segments in mutation parent paths before changing files,done,crates/vault/src/service/tests.rs::dot_segments_in_parent_paths_are_refused_before_any_change
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > allows creating at the root and moving children into it,done,crates/vault/src/service/tests.rs::folders_and_notes_can_be_created_at_and_moved_to_the_root
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > preserves descendant note ids when a folder is renamed,done,crates/vault/src/service/tests.rs::renaming_a_folder_keeps_the_ids_inside
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > serializes scans and manifest mutations for the same vault,done,crates/vault/src/service/tests.rs::scans_and_changes_to_one_folder_run_one_at_a_time
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > continues queued vault operations after an earlier operation fails,done,crates/vault/src/service/tests.rs::a_failed_operation_does_not_block_the_next
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > ignores scanner-excluded directories without scheduling a scan,done,crates/vault/src/watch.rs::changes_in_skipped_folders_schedule_nothing
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > keeps conservative debounced scans for event filename %s,done,crates/vault/src/watch.rs::other_changes_scan_150_ms_after_the_last_one
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > refreshes once after filesystem events arrive while the watcher is paused,done,crates/vault/src/watch.rs::changes_while_paused_scan_once_on_resume
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects mutations through a symlink inside the vault,done,crates/vault/src/service/tests.rs::changes_through_a_link_in_the_folder_are_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects linked destinations before creating directories or moving notes,done,crates/vault/src/service/tests.rs::linked_destinations_are_refused_before_creating_or_moving
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects a linked attachment directory without writing outside the vault,done,crates/vault/src/service/tests.rs::a_linked_attachments_folder_is_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects linked manifest storage without changing external metadata,done,crates/vault/src/service/tests.rs::a_linked_manifest_folder_is_refused
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects symlink aliases inside the vault and linked folder deletion,done,crates/vault/src/service/tests.rs::links_to_folders_inside_the_vault_are_refused_too
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > does not recreate a missing configured vault path,done,crates/vault/src/service/tests.rs::a_missing_folder_is_not_recreated
+local-vault,unit,electron/src/main/local-vault-service.test.ts,"LocalVaultService > browses folders for the in-app picker, resolving links and sorting dotfiles last",done,crates/vault/src/service/tests.rs::the_picker_lists_folders_follows_links_and_puts_dot_folders_last
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > rejects picker paths that are not openable folders,done,crates/vault/src/service/tests.rs::the_picker_refuses_paths_that_are_not_folders
+local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService > creates one folder for the in-app picker and rejects the rest,done,crates/vault/src/service/tests.rs::the_picker_creates_one_folder_and_refuses_bad_names
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > keeps log file names filesystem-safe,todo,
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > creates a zip archive with named entries,todo,
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > exports debug logs as a zip file,todo,

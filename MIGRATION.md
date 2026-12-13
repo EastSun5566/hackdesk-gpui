@@ -50,7 +50,7 @@ From HackDesk `41fc9c0`.
 | slides-and-books | 4 | 37 | 0 | 0 | 41 |
 | hackmd-account-and-api | 3 | 140 | 0 | 0 | 143 |
 | saving-and-recovery | 25 | 94 | 0 | 0 | 119 |
-| local-vault | 7 | 120 | 0 | 0 | 127 |
+| local-vault | 7 | 120 | 54 | 0 | 73 |
 | search | 2 | 41 | 0 | 0 | 43 |
 | note-actions | 0 | 132 | 0 | 0 | 132 |
 | trash-and-versions | 5 | 37 | 0 | 0 | 42 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 78 | 179 | 2373 |
+| **Total** | 138 | 2492 | 132 | 179 | 2319 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -100,3 +100,14 @@ The prototype's `src/document.rs`, `src/markdown.rs` and `src/display.rs` become
 
 Within an area, port the E2E tests' behaviour first: they describe what a user sees, and the
 unit tests under them often test one way of building it.
+
+## Known differences
+
+Places where a ported crate does not do exactly what HackDesk does, and why.
+
+- **`vault`**
+  - Folder names sort with a lowercase compare. HackDesk uses `localeCompare`, so a few
+    accented or non-Latin names may sort differently.
+  - The folder walk runs on one thread; note reads still run 16 at a time, as in HackDesk.
+  - The crate does not log failed background scans. The watcher passes each scan result to its
+    caller, which decides what to show or log.
