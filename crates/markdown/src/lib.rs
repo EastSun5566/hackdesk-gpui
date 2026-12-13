@@ -121,6 +121,16 @@ pub struct RichBlock {
     pub source: String,
 }
 
+/// A GFM table, drawn as a grid while the cursor is outside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableBlock {
+    /// The source lines it covers, header and delimiter included.
+    pub lines: Range<usize>,
+    /// Each shown row's cells as absolute byte ranges, header first, delimiter left out. Rows are
+    /// cut or padded to the header's width; a padded cell is an empty range at the row's end.
+    pub rows: Vec<Vec<Range<usize>>>,
+}
+
 #[derive(Debug, Default)]
 pub struct Analysis {
     /// One entry per source line (lines split on `\n`).
@@ -128,6 +138,7 @@ pub struct Analysis {
     pub spans: Vec<Span>,
     pub syntax: Vec<Syntax>,
     pub blocks: Vec<RichBlock>,
+    pub tables: Vec<TableBlock>,
     /// For each line, the indices into `spans` and `syntax` that touch it, so a line can be
     /// built without scanning the whole document.
     pub line_spans: Vec<Vec<u32>>,
@@ -211,7 +222,10 @@ pub fn analyze_cached(text: &str, cache: &mut LineCache) -> Analysis {
     let mut out = Analysis { lines: vec![LineInfo::default(); line_ranges.len()], ..Default::default() };
     let line_of = |offset: usize| line_ranges.partition_point(|r| r.end < offset);
 
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_MATH;
+    let options = Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_MATH
+        | Options::ENABLE_TABLES;
     let mut stack: Vec<Open> = Vec::new();
 
     for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
@@ -278,6 +292,11 @@ pub fn analyze_cached(text: &str, cache: &mut LineCache) -> Analysis {
                                 });
                             }
                         }
+                    }
+                    Tag::Table(_) => {
+                        let first = line_of(range.start);
+                        let last = line_of(range.end.saturating_sub(1).max(range.start));
+                        out.tables.push(table_block(text, &line_ranges, first..last + 1));
                     }
                     Tag::BlockQuote(_) => {
                         let first = line_of(range.start);
@@ -480,6 +499,25 @@ fn spoiler_opener(line: &str, opener: Range<usize>) -> Vec<(Range<usize>, Option
     hidden
 }
 
+/// The cells of the table on `lines`, cut or padded to the header's width.
+fn table_block(text: &str, line_ranges: &[Range<usize>], lines: Range<usize>) -> TableBlock {
+    let cells = |line: &Range<usize>| {
+        tables::row_cell_ranges(&text[line.clone()])
+            .into_iter()
+            .map(|r| line.start + r.start..line.start + r.end)
+            .collect::<Vec<_>>()
+    };
+    let header = cells(&line_ranges[lines.start]);
+    let width = header.len();
+    let mut rows = vec![header];
+    for line in &line_ranges[lines.start + 2..lines.end] {
+        let mut row = cells(line);
+        row.resize(width, line.end..line.end);
+        rows.push(row);
+    }
+    TableBlock { lines, rows }
+}
+
 /// An alert's default title, as hackmd.io shows it.
 fn alert_title(variant: &str) -> &'static str {
     match variant {
@@ -638,5 +676,19 @@ mod tests {
         assert_eq!(cached.syntax, fresh.syntax);
         // The changed line's old decorations are gone.
         assert!(!cache.lines.contains_key(":tada:"));
+    }
+
+    #[test]
+    fn tables_list_their_cells_header_first() {
+        let text = "intro\n\n| A | B |\n| - | - |\n| 1 |\n| 2 | 3 | 4 |\n\n```\n| x | y |\n| - | - |\n```";
+        let a = analyze(text);
+        assert_eq!(a.tables.len(), 1, "a table in a code block is code");
+        let table = &a.tables[0];
+        assert_eq!(table.lines, 2..6);
+        let cells: Vec<Vec<&str>> =
+            table.rows.iter().map(|r| r.iter().map(|c| &text[c.clone()]).collect()).collect();
+        assert_eq!(cells, [["A", "B"], ["1", ""], ["2", "3"]]);
+        // The padded cell sits at the end of its row.
+        assert_eq!(table.rows[1][1].start, text.find("| 1 |").unwrap() + 5);
     }
 }

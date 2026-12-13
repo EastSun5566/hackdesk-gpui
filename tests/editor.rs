@@ -101,3 +101,32 @@ fn a_containers_markers_show_while_the_cursor_is_inside_it() {
     assert!(opener_width(text.find("body").unwrap()) > px(10.));
     assert_eq!(opener_width(text.find("after").unwrap()), px(0.));
 }
+
+#[test]
+fn a_table_is_a_grid_until_the_cursor_enters_it() {
+    let text = "Intro\n\n| Option | Description |\n| :----- | ----------: |\n| data | path |";
+    let path = text.find("path").unwrap();
+    let (mut cx, window) = common::open(text, 0);
+    let (cell, click) = cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        // The source lines are not drawn; the cells are.
+        assert!(editor.caret_position(path).is_none());
+        let cell = editor.table_cell_bounds(path).unwrap();
+        let header = editor.table_cell_bounds(text.find("Option").unwrap()).unwrap();
+        assert!(
+            header.bottom() <= cell.top()
+                && header.left() == editor.table_cell_bounds(text.find("data").unwrap()).unwrap().left()
+        );
+        // A click at the cell's left edge lands at the start of its source.
+        (cell, editor.offset_at(gpui::point(cell.left() + px(2.), cell.center().y)))
+    });
+    assert!(cell.size.width > px(100.));
+    assert_eq!(click, Some(path));
+    cx.update(|app| window.update(app, |editor, _, _| editor.doc.move_to(path, false)).unwrap());
+    common::redraw(&mut cx, window);
+    cx.update(|app| {
+        let editor = window.read(app).unwrap();
+        assert!(editor.table_cell_bounds(path).is_none());
+        assert!(editor.caret_position(path).is_some());
+    });
+}

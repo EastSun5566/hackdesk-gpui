@@ -40,5 +40,6 @@ fn screenshots() {
     shoot("hackmd-marks-hidden", "A paragraph with");
     shoot("hackmd-marks-active", "Marks:");
     shoot("panels-in-container", "A container, tinted");
+    shoot("table-in-source", "| **Tables**");
     shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
 }

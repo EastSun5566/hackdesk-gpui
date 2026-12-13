@@ -778,7 +778,7 @@ editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > styles
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > previews unordered list markers with atomic-style hanging indent,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > previews ordered list markers as sequential numbers without changing source,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > renders tables as editable source-preserving table widgets,todo,
-editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > renders table cell inline markdown without changing the source,todo,
+editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > renders table cell inline markdown without changing the source,done,crates/markdown/src/tables.rs::renders_table_cell_inline_markdown_without_changing_the_source
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > commits table cell composition only after IME composition ends,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > flattens pasted table cell text and escapes pipes,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > keeps column alignment and cells beyond the header when a table cell is edited,todo,

@@ -36,6 +36,8 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+mod table;
+
 actions!(
     editor,
     [
@@ -536,6 +538,21 @@ impl Editor {
         self.layout.as_ref()?.caret(offset)
     }
 
+    /// Where the table cell holding source offset `offset` was last drawn, while its table shows
+    /// as a grid.
+    pub fn table_cell_bounds(&self, offset: usize) -> Option<Bounds<Pixels>> {
+        let layout = self.layout.as_ref()?;
+        layout.lines.iter().filter_map(|l| l.widget.as_ref()).find_map(|w| match &w.kind {
+            WidgetKind::Table(Some(grid)) => grid
+                .cells
+                .iter()
+                .flatten()
+                .find(|c| c.source.start <= offset && offset <= c.source.end)
+                .map(|c| c.bounds),
+            _ => None,
+        })
+    }
+
     /// The source offset a click at window position `p` would put the cursor at.
     pub fn offset_at(&self, p: Point<Pixels>) -> Option<usize> {
         Some(self.layout.as_ref()?.offset_at(p))
@@ -763,10 +780,17 @@ struct LaidLine {
 
 /// A rich block's picture, drawn under the block's last line.
 struct Widget {
-    picture: Result<Picture, String>,
+    kind: WidgetKind,
     bounds: Bounds<Pixels>,
-    /// Where a click on the picture puts the cursor: the block's first line, revealing its source.
+    /// Where a click on the widget puts the cursor, unless it lands on a table cell: the block's
+    /// first line, revealing its source.
     block_start: usize,
+}
+
+enum WidgetKind {
+    Picture(Result<Picture, String>),
+    /// `None` while out of view: it takes its estimated height and is not shaped.
+    Table(Option<table::Grid>),
 }
 
 impl LaidLine {
@@ -812,7 +836,10 @@ impl Layout {
         if let Some(widget) = &line.widget
             && p.y >= line.origin.y + line.height
         {
-            return widget.block_start;
+            return match &widget.kind {
+                WidgetKind::Table(Some(grid)) => grid.offset_at(p).unwrap_or(widget.block_start),
+                _ => widget.block_start,
+            };
         }
         let Some(text) = &line.text else { return line.source.start };
         let local = p - line.origin;
@@ -848,6 +875,13 @@ fn lay_out(
             *slot = Some(i);
         }
     }
+    // And the table.
+    let mut table_of = vec![None; line_ranges.len()];
+    for (i, table) in editor.analysis.tables.iter().enumerate() {
+        for slot in &mut table_of[table.lines.clone()] {
+            *slot = Some(i);
+        }
+    }
     let cursor_line = line_ranges.partition_point(|r| r.end < cursor);
 
     let mut y = origin.y;
@@ -857,6 +891,41 @@ fn lay_out(
         let active = n == cursor_line;
         // Lines drawn as their source: the cursor's, and the markers of a panel it is in.
         let source_shown = info.shows_source(n, cursor_line);
+        // A table shows as a grid unless the cursor is inside it. Its lines take no height; the
+        // grid hangs under the last one.
+        if let Some(t) =
+            table_of[n].map(|i| &editor.analysis.tables[i]).filter(|t| !t.lines.contains(&cursor_line))
+        {
+            let line_origin = point(origin.x, y);
+            let widget = (n + 1 == t.lines.end).then(|| {
+                let top = y + px(8.);
+                let source = &text[line_ranges[t.lines.start].start..line_ranges[t.lines.end - 1].end];
+                let key = Heights::key(source, info, false);
+                let estimate = heights.by_key.get(&key).copied().unwrap_or_else(|| table::estimate_height(t));
+                let grid = (top + estimate > visible.start && top < visible.end)
+                    .then(|| table::lay_out(t, text, point(origin.x, top), width, window));
+                let height = grid.as_ref().map_or(estimate, |g| g.bounds.size.height);
+                heights.by_key.insert(key, height);
+                Widget {
+                    kind: WidgetKind::Table(grid),
+                    bounds: Bounds::new(point(origin.x, top), size(width, height)),
+                    block_start: line_ranges[t.lines.start].start,
+                }
+            });
+            if let Some(w) = &widget {
+                y = w.bounds.bottom() + px(8.);
+            }
+            lines.push(LaidLine {
+                source,
+                display: DisplayLine { info, ..Default::default() },
+                text: None,
+                origin: line_origin,
+                line_height: px(0.),
+                height: px(0.),
+                widget,
+            });
+            continue;
+        }
         let block = block_of[n].map(|i| &editor.analysis.blocks[i]);
         // A rich block shows its picture instead of its source unless the cursor is inside it.
         let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));
@@ -875,7 +944,7 @@ fn lay_out(
             let line_origin = point(origin.x, y);
             let widget = widget.map(|(picture, size, x, block_start)| {
                 let bounds = Bounds::new(point(x, y + px(8.)), size);
-                Widget { picture, bounds, block_start }
+                Widget { kind: WidgetKind::Picture(picture), bounds, block_start }
             });
             if let Some(w) = &widget {
                 y = w.bounds.bottom() + px(8.);
@@ -906,7 +975,7 @@ fn lay_out(
             let widget = widget.map(|(picture, size, x, block_start)| {
                 let bounds = Bounds::new(point(x, y + px(8.)), size);
                 y = bounds.bottom() + px(8.);
-                Widget { picture, bounds, block_start }
+                Widget { kind: WidgetKind::Picture(picture), bounds, block_start }
             });
             lines.push(LaidLine {
                 source,
@@ -947,7 +1016,7 @@ fn lay_out(
         let widget = widget.map(|(picture, size, x, block_start)| {
             let bounds = Bounds::new(point(x, y + px(8.)), size);
             y = bounds.bottom() + px(8.);
-            Widget { picture, bounds, block_start }
+            Widget { kind: WidgetKind::Picture(picture), bounds, block_start }
         });
         lines.push(LaidLine {
             source,
@@ -1197,7 +1266,16 @@ impl Element for EditorElement {
 
 /// Draw a rich block's picture, or its error message in red.
 fn paint_widget(widget: &Widget, window: &mut Window, cx: &mut App) {
-    match &widget.picture {
+    let picture = match &widget.kind {
+        WidgetKind::Picture(picture) => picture,
+        WidgetKind::Table(grid) => {
+            if let Some(grid) = grid {
+                grid.paint(window, cx);
+            }
+            return;
+        }
+    };
+    match picture {
         Ok(picture) => {
             let corners = gpui::Corners::default();
             let _ =

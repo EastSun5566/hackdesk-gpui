@@ -28,6 +28,12 @@ Its opener and closer show while the cursor is inside it.
 > [!TIP]
 > An alert has a coloured edge and a title.
 
+| Feature | Status | Notes |
+| :------ | :----: | ----: |
+| **Tables** | drawn | Click a cell to edit its source |
+| `code` and [links](https://hackmd.io) | styled | ~~old~~ *new* |
+| A long cell that wraps onto a second line inside its column when the table is narrow | ok | |
+
 ## 中文與 Emoji
 
 這是一段中文，包含**粗體**與 `程式碼`，還有 emoji 🙂。

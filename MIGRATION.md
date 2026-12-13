@@ -43,7 +43,7 @@ From HackDesk `41fc9c0`.
 
 | Area | E2E tests | Unit tests | Done | Dropped | To do |
 |---|--:|--:|--:|--:|--:|
-| editor-input | 4 | 131 | 43 | 0 | 92 |
+| editor-input | 4 | 131 | 44 | 0 | 91 |
 | editor-ai | 5 | 82 | 0 | 0 | 87 |
 | dictation | 3 | 17 | 0 | 0 | 20 |
 | editor-preview | 3 | 138 | 65 | 3 | 73 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 356 | 192 | 2082 |
+| **Total** | 138 | 2492 | 357 | 192 | 2081 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -160,6 +160,11 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
   - Alerts get a coloured edge and their title; containers get HackDesk's tints, and their
     markers hide away from the block. The alert title takes the accent colour, not the alert's
     own, and the icon before it is not drawn yet.
+  - Tables come from pulldown-cmark's GFM tables, as HackDesk's come from the parser's `Table`
+    node. The grid draws cells with HackDesk's cell rules (`tables::cell_line`). Columns start
+    at their widest cell, at least 8rem, and scale together to the width instead of scrolling
+    sideways. Not yet: editing in the grid (a click puts the cursor in the source instead),
+    and a link's open button.
   - `analyze_cached` keeps each line's HackMD decorations by line text, like
     `hfm-document-index.ts`, so an edit recognizes only the lines it changed.
 - **`document`**
