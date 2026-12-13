@@ -97,3 +97,12 @@ fn finds_front_matter_and_code_lines() {
     assert_eq!(front_matter_lines("---\nno end"), None);
     assert_eq!(code_lines("a\n\n    code\n\n```\nx\n```"), [3, 5, 6, 7].into());
 }
+
+// initial-selection.test.ts: "initial cursor > starts after front matter so the metadata panel stays collapsed"
+#[test]
+fn starts_after_front_matter() {
+    assert_eq!(initial_cursor("---\ntitle: A\n---\nBody"), "---\ntitle: A\n---\n".len());
+    assert_eq!(initial_cursor("---\ntitle: A\n---"), "---\ntitle: A\n---".len());
+    assert_eq!(initial_cursor("# No front matter\n---"), 0);
+    assert_eq!(initial_cursor("---\nunclosed"), 0);
+}

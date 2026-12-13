@@ -7,6 +7,7 @@
 //! Undo keeps whole snapshots, as Quiet does: simple, and cheap enough for notes. Typing that
 //! follows typing is merged into one undo step.
 
+mod brackets;
 pub mod completions;
 
 use std::ops::Range;
@@ -30,6 +31,8 @@ pub struct Document {
     redo: Vec<Snapshot>,
     /// True while the last edit was plain typing, so the next keystroke joins its undo step.
     typing: bool,
+    /// Closing brackets that typing an opener added, by offset. Typing that closer moves over it.
+    closers: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,16 +52,33 @@ impl Document {
 
     /// Replace `range` with `new`, leave the cursor after it, and record an undo step.
     pub fn replace(&mut self, range: Range<usize>, new: &str, kind: EditKind) {
+        let end = range.start + new.len();
+        self.change(&[(range, new)], end..end, kind);
+    }
+
+    /// Makes `changes` as one undo step and selects `selection` (forward). Changes must not
+    /// overlap; their ranges are offsets before any of them.
+    pub(crate) fn change(
+        &mut self,
+        changes: &[(Range<usize>, &str)],
+        selection: Range<usize>,
+        kind: EditKind,
+    ) {
         if !(kind == EditKind::Typing && self.typing) {
             self.undo.push(self.snapshot());
         }
         self.redo.clear();
         self.typing = kind == EditKind::Typing;
-        self.text.replace_range(range.clone(), new);
-        let end = range.start + new.len();
-        self.selection = end..end;
+        let mut sorted: Vec<_> = changes.iter().collect();
+        sorted.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+        for (range, new) in sorted {
+            self.text.replace_range(range.clone(), new);
+            brackets::map_closers(&mut self.closers, range, new.len());
+        }
+        self.selection = selection;
         self.reversed = false;
         self.marked = None;
+        self.keep_closers_on_cursor_line();
     }
 
     /// Type at the selection. A new line starts a new undo step.
@@ -67,7 +87,11 @@ impl Document {
         self.replace(self.selection.clone(), new, kind);
     }
 
+    /// Delete back. Between a bracket pair like `(|)`, delete both.
     pub fn backspace(&mut self) {
+        if self.delete_bracket_pair() {
+            return;
+        }
         if self.selection.is_empty() {
             let start = self.previous_boundary(self.cursor());
             self.selection = start..self.cursor();
@@ -86,6 +110,7 @@ impl Document {
     /// Move the cursor to `offset`; with `extend`, move only the selection's moving end.
     pub fn move_to(&mut self, offset: usize, extend: bool) {
         self.typing = false;
+        self.keep_closers_on_cursor_line_at(offset);
         if !extend {
             self.selection = offset..offset;
             self.reversed = false;
@@ -149,6 +174,7 @@ impl Document {
     }
 
     fn restore(&mut self, s: Snapshot) {
+        self.closers.clear();
         self.text = s.text;
         self.selection = s.selection;
         self.reversed = false;

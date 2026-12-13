@@ -51,6 +51,18 @@ pub fn front_matter_lines(text: &str) -> Option<RangeInclusive<usize>> {
     Some(1..=end + 2)
 }
 
+/// Where the cursor starts in a note: after its front matter, so the metadata stays folded.
+pub fn initial_cursor(text: &str) -> usize {
+    let Some(lines) = front_matter_lines(text) else {
+        return 0;
+    };
+    let starts = line_starts(text);
+    match starts.get(*lines.end()) {
+        Some(next) => *next,
+        None => text.len(),
+    }
+}
+
 /// The lines of fenced and indented code blocks.
 pub fn code_lines(text: &str) -> BTreeSet<usize> {
     let starts = line_starts(text);

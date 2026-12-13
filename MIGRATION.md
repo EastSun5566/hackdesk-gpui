@@ -43,7 +43,7 @@ From HackDesk `41fc9c0`.
 
 | Area | E2E tests | Unit tests | Done | Dropped | To do |
 |---|--:|--:|--:|--:|--:|
-| editor-input | 4 | 131 | 36 | 0 | 99 |
+| editor-input | 4 | 131 | 42 | 0 | 93 |
 | editor-ai | 5 | 82 | 0 | 0 | 87 |
 | dictation | 3 | 17 | 0 | 0 | 20 |
 | editor-preview | 3 | 138 | 65 | 3 | 73 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 349 | 192 | 2089 |
+| **Total** | 138 | 2492 | 355 | 192 | 2083 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -164,3 +164,7 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
     standard library's random hash keys.
   - A pasted URL's formats come from `paste_formats`. Watching for the paste, the one-second
     window and reading the page title belong to the editor.
+  - Bracket pairing follows CodeMirror's `closeBrackets` with HackDesk's brackets, except the two
+    rules that read the syntax tree: pairing a mark typed where a syntax node starts, and not
+    pairing a quote inside a string. A same-character mark pairs between non-word characters.
+  - Undo forgets which closers were added; CodeMirror maps them through the undo.

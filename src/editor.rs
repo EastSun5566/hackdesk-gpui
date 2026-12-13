@@ -456,8 +456,14 @@ impl EntityInputHandler for Editor {
         cx: &mut Context<Self>,
     ) {
         let range = self.input_range(range);
+        // Keys typed at the selection pair brackets; an IME commit is inserted as composed.
+        let typed = self.doc.marked.is_none() && range == self.doc.selection;
         self.doc.selection = range;
-        self.doc.insert(text);
+        if typed {
+            self.doc.type_text(text)
+        } else {
+            self.doc.insert(text)
+        }
         self.changed(w, cx);
     }
 
