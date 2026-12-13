@@ -9,6 +9,7 @@
 
 mod brackets;
 pub mod completions;
+pub mod images;
 
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;

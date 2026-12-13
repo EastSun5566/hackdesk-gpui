@@ -733,7 +733,7 @@ app-and-os,unit,src/components/ErrorBoundary.test.tsx,ErrorBoundary > hides debu
 app-and-os,unit,src/components/ErrorBoundary.test.tsx,ErrorBoundary > exports debug logs through the Electron API,todo,
 app-and-os,unit,src/components/ErrorBoundary.test.tsx,ErrorBoundary > shows inline debug export failures,todo,
 app-and-os,unit,src/components/ErrorBoundary.test.tsx,ErrorBoundary > reports fatal renderer errors through the Electron API,todo,
-editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > formats markdown image insertion with escaped alt text,todo,
+editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > formats markdown image insertion with escaped alt text,done,crates/document/src/images.rs::formats_image_insertion_with_escaped_alt_text
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > mounts a single CodeMirror editor with raw markdown as the source,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > publishes a ready content DOM so the initial ref callback can open search,todo,
 editor-input,unit,src/components/MarkdownEditor.test.tsx,MarkdownEditor > keeps one live CodeMirror instance through the StrictMode setup and cleanup cycle,todo,
