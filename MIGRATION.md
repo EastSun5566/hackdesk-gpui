@@ -51,10 +51,10 @@ From HackDesk `41fc9c0`.
 | hackmd-account-and-api | 3 | 140 | 70 | 10 | 63 |
 | saving-and-recovery | 25 | 94 | 0 | 0 | 119 |
 | local-vault | 7 | 120 | 54 | 0 | 73 |
-| search | 2 | 41 | 0 | 0 | 43 |
+| search | 2 | 41 | 39 | 0 | 4 |
 | note-actions | 0 | 132 | 0 | 0 | 132 |
 | trash-and-versions | 5 | 37 | 0 | 0 | 42 |
-| links-templates-comments | 5 | 33 | 0 | 0 | 38 |
+| links-templates-comments | 5 | 33 | 7 | 0 | 31 |
 | agent-bridge | 2 | 90 | 0 | 0 | 92 |
 | quick-capture | 3 | 26 | 0 | 0 | 29 |
 | settings-and-appearance | 3 | 200 | 78 | 1 | 124 |
@@ -64,7 +64,7 @@ From HackDesk `41fc9c0`.
 | electron-plumbing | 1 | 88 | 0 | 89 | 0 |
 | react-primitives | 0 | 35 | 0 | 35 | 0 |
 | js-build-and-release | 0 | 54 | 0 | 54 | 0 |
-| **Total** | 138 | 2492 | 202 | 189 | 2239 |
+| **Total** | 138 | 2492 | 248 | 189 | 2193 |
 <!-- ledger:end -->
 
 ## Where each area goes
@@ -79,7 +79,7 @@ so most behaviour can be ported and tested before there is any UI for it.
 | `settings` | The settings file, defaults, recovery from a damaged file | settings-and-appearance |
 | `vault` | Local Vault notes and folders on disk, drafts and their recovery | local-vault, saving-and-recovery, note-actions, trash-and-versions, links-templates-comments |
 | `hackmd` | The HackMD API, accounts, token storage, offline cache, conflict checks | hackmd-account-and-api, saving-and-recovery |
-| `search` | The note index and text search | search |
+| `search` | The note index, text search, links between notes, the HackMD disk cache, fuzzy matching | search, links-templates-comments (note links) |
 | `ai` | AI providers (Claude CLI, Codex) and inline edits | editor-ai |
 | `agent-bridge` | The local server agents use to read notes and propose edits | agent-bridge |
 | `app` | GPUI views, windows, menus, shortcuts, OS integration | tabs-panes-windows, navigation-and-shortcuts, quick-capture, app-and-os, dictation, and the UI side of every other area |
@@ -120,5 +120,21 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
   - Personal and team calls share one method that takes `team: Option<&str>`. Team paths are
     trimmed for writes as well as reads.
   - An ISO time without a zone reads as UTC; JavaScript reads it as local time. HackMD sends `Z`.
-  - Not ported yet: the OpenAPI contract check (an xtask later) and the disk cache under the
-    fallback values (with `search`, through the `Durable` trait).
+  - Not ported yet: the OpenAPI contract check (an xtask later). The disk cache under the
+    fallback values is `search`'s `HackmdOfflineCache`, given to the service through `Durable`.
+- **`search`**
+  - The note store is SQLite with an FTS5 trigram index, as in HackDesk, through `rusqlite` with
+    SQLite built in. The schema is the same, so the file format matches.
+  - Vault updates run in order on the index's own thread instead of a promise queue. Reads lock
+    the store, and a vault is indexed in batches of 200 so searches can run between them.
+  - A read that fails is logged and answers empty, as when there is no store. HackDesk passes
+    the error to the window.
+  - Snippet, passage and chunk lengths count characters; JavaScript counts UTF-16 units, so text
+    with emoji may cut a little later.
+  - Fuzzy matching computes Fuse.js's score with an edit distance instead of Fuse's Bitap search.
+    Both find the query inside a field with up to 35% typos and weigh fields the same way. Fuse's
+    rule that a fuzzy match needs two matching letters in a row is not copied.
+  - In note links, code fences and the "not an image" check are plain code. HackDesk uses a
+    back-reference and a look-behind there, which Rust's `regex` crate does not support.
+  - Not ported yet: the `useNoteTextSearch` hook (typing pauses, stale results) and the offline
+    search E2E tests, which belong to `app`.

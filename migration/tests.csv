@@ -520,34 +520,34 @@ local-vault,unit,electron/src/main/local-vault-service.test.ts,LocalVaultService
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > keeps log file names filesystem-safe,todo,
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > creates a zip archive with named entries,todo,
 app-and-os,unit,electron/src/main/logging.test.ts,logging helpers > exports debug logs as a zip file,todo,
-search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > serves opened notes and lists after a restart without a connection,todo,
-search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,"HackMD offline cache > keeps the saved text of a note, and forgets notes HackMD no longer lists",todo,
-search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > keeps the newest saved text when overlapping saves or a late re-read answer out of order,todo,
-search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > keeps the newest version when two reads of one note answer out of order,todo,
-search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,"HackMD offline cache > drops one account's notes when another signs in, and everything when turned off",todo,
-search,unit,electron/src/main/note-index/local-vault-index.test.ts,Local Vault index > reads only changed notes and drops notes that left the vault,todo,
-search,unit,electron/src/main/note-index/local-vault-index.test.ts,Local Vault index > reads a large vault in batches,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > writes nothing until the cache is first used,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > stops keeping and searching HackMD notes when turned off,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > returns one kept note by workspace and counts the notes of each workspace,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > resolves vault links by path and lists the notes linking back,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > forgets one folder's notes and keeps the others,todo,
-search,unit,electron/src/main/note-index/note-index-service.test.ts,"note index service > resolves HackMD embeds from local data only, and only while HackMD notes are kept",todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,questionTerms > cuts Chinese into three-character pieces and keeps meaningful English words,todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,findPassages > ranks the note that answers a Chinese question first,todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > weighs titles above body text, and opens a note found by its title alone",todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > keeps the two most relevant paragraphs in reading order, without front matter, within limits",todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,findPassages > skips a note with no text and keeps the notes ranked below it,todo,
-search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > searches one workspace, and finds nothing without searchable words",todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,"note store > finds Chinese and English text with a marked snippet, quoting what the user typed",todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > marks the text around a match found only in the title,todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,"note store > counts the cache size in bytes, including Chinese text",todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > falls back to scanning for one- and two-character queries,todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,"note store > keeps workspaces apart, updates in place, and drops notes that left a workspace",todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > keeps only the most recently opened HackMD notes and clears HackMD on request,todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > keeps each note's links current and answers backlinks across vaults and HackMD,todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > finds HackMD notes from opened copies and from the cached workspace lists,todo,
-search,unit,electron/src/main/note-index/note-store.test.ts,note store > is private to this account and rebuilds when its schema is outdated,todo,
+search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > serves opened notes and lists after a restart without a connection,done,crates/search/src/offline/tests.rs::opened_notes_and_lists_are_served_offline_after_a_restart
+search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,"HackMD offline cache > keeps the saved text of a note, and forgets notes HackMD no longer lists",done,crates/search/src/offline/tests.rs::saved_text_is_kept_and_unlisted_notes_are_forgotten
+search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > keeps the newest saved text when overlapping saves or a late re-read answer out of order,done,crates/search/src/offline/tests.rs::the_newest_save_wins_when_answers_arrive_out_of_order
+search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,HackMD offline cache > keeps the newest version when two reads of one note answer out of order,done,crates/search/src/offline/tests.rs::the_newest_version_wins_when_reads_arrive_out_of_order
+search,unit,electron/src/main/note-index/hackmd-offline-cache.test.ts,"HackMD offline cache > drops one account's notes when another signs in, and everything when turned off",done,crates/search/src/offline/tests.rs::another_account_or_turning_off_drops_the_notes
+search,unit,electron/src/main/note-index/local-vault-index.test.ts,Local Vault index > reads only changed notes and drops notes that left the vault,done,crates/search/src/vault_index/tests.rs::only_changed_notes_are_read_and_gone_notes_are_dropped
+search,unit,electron/src/main/note-index/local-vault-index.test.ts,Local Vault index > reads a large vault in batches,done,crates/search/src/vault_index/tests.rs::a_large_vault_is_read_in_batches
+search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > writes nothing until the cache is first used,done,crates/search/src/service/tests.rs::nothing_is_written_until_first_use
+search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > stops keeping and searching HackMD notes when turned off,done,crates/search/src/service/tests.rs::hackmd_notes_are_not_kept_or_searched_when_turned_off
+search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > returns one kept note by workspace and counts the notes of each workspace,done,crates/search/src/service/tests.rs::kept_notes_are_found_by_workspace_and_counted
+search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > resolves vault links by path and lists the notes linking back,done,crates/search/src/service/tests.rs::vault_links_resolve_by_path_and_backlinks_are_listed
+search,unit,electron/src/main/note-index/note-index-service.test.ts,note index service > forgets one folder's notes and keeps the others,done,crates/search/src/service/tests.rs::forgetting_one_folder_keeps_the_others
+search,unit,electron/src/main/note-index/note-index-service.test.ts,"note index service > resolves HackMD embeds from local data only, and only while HackMD notes are kept",done,crates/search/src/service/tests.rs::hackmd_embeds_resolve_from_local_data_only_while_kept
+search,unit,electron/src/main/note-index/note-passages.test.ts,questionTerms > cuts Chinese into three-character pieces and keeps meaningful English words,done,crates/search/src/store/tests.rs::questions_become_three_character_pieces_and_meaningful_words
+search,unit,electron/src/main/note-index/note-passages.test.ts,findPassages > ranks the note that answers a Chinese question first,done,crates/search/src/store/tests.rs::the_note_answering_a_chinese_question_comes_first
+search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > weighs titles above body text, and opens a note found by its title alone",done,crates/search/src/store/tests.rs::titles_weigh_more_and_a_title_match_shows_the_opening
+search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > keeps the two most relevant paragraphs in reading order, without front matter, within limits",done,crates/search/src/store/tests.rs::the_two_best_paragraphs_are_kept_in_order_within_limits
+search,unit,electron/src/main/note-index/note-passages.test.ts,findPassages > skips a note with no text and keeps the notes ranked below it,done,crates/search/src/store/tests.rs::a_note_without_text_is_skipped
+search,unit,electron/src/main/note-index/note-passages.test.ts,"findPassages > searches one workspace, and finds nothing without searchable words",done,crates/search/src/store/tests.rs::passages_come_from_one_workspace_and_need_searchable_words
+search,unit,electron/src/main/note-index/note-store.test.ts,"note store > finds Chinese and English text with a marked snippet, quoting what the user typed",done,crates/search/src/store/tests.rs::chinese_and_english_text_is_found_with_a_marked_snippet
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > marks the text around a match found only in the title,done,crates/search/src/store/tests.rs::a_title_only_match_shows_the_start_of_the_text
+search,unit,electron/src/main/note-index/note-store.test.ts,"note store > counts the cache size in bytes, including Chinese text",done,crates/search/src/store/tests.rs::the_cache_size_counts_bytes
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > falls back to scanning for one- and two-character queries,done,crates/search/src/store/tests.rs::short_queries_scan_the_notes
+search,unit,electron/src/main/note-index/note-store.test.ts,"note store > keeps workspaces apart, updates in place, and drops notes that left a workspace",done,crates/search/src/store/tests.rs::workspaces_stay_apart_and_notes_update_in_place
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > keeps only the most recently opened HackMD notes and clears HackMD on request,done,crates/search/src/store/tests.rs::only_the_newest_hackmd_notes_stay_and_hackmd_can_be_cleared
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > keeps each note's links current and answers backlinks across vaults and HackMD,done,crates/search/src/store/tests.rs::links_stay_current_and_backlinks_cross_vaults_and_hackmd
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > finds HackMD notes from opened copies and from the cached workspace lists,done,crates/search/src/store/tests.rs::hackmd_notes_are_found_from_opened_copies_and_cached_lists
+search,unit,electron/src/main/note-index/note-store.test.ts,note store > is private to this account and rebuilds when its schema is outdated,done,crates/search/src/store/tests.rs::the_store_is_private_and_rebuilds_when_outdated
 app-and-os,unit,electron/src/main/open-paths.test.ts,"command lines > opens a second launch’s paths, relative to its working folder",todo,
 app-and-os,unit,electron/src/main/open-paths.test.ts,"command lines > only reports a second launch without paths, so the window just comes forward",todo,
 app-and-os,unit,electron/src/main/open-paths.test.ts,command lines > skips the app folder a development run names first,todo,
@@ -1132,13 +1132,13 @@ note-actions,unit,src/lib/electron-tag-groups.test.ts,tag groups > orders groups
 note-actions,unit,src/lib/electron-tag-groups.test.ts,tag groups > ranks groups without dates last within an updated order,todo,
 note-actions,unit,src/lib/electron-tag-groups.test.ts,tag groups > normalizes the order option from storage,todo,
 note-actions,unit,src/lib/electron-tag-groups.test.ts,tag groups > names the untagged group and identifies its rows,todo,
-search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > keeps reusable searches equivalent across empty, literal and fuzzy queries",todo,
-search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > keeps exact, prefix, substring, and metadata matches ahead of fuzzy matches",todo,
-search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > matches missing letters and adjacent transpositions,todo,
-search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > does not fuzzy-match blank, one-character, or unrelated queries",todo,
-search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > keeps multi-word command searches literal to avoid noisy results,todo,
-search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > finds title words in any order, but not words spread into metadata",todo,
-search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > finds letters that start words,todo,
+search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > keeps reusable searches equivalent across empty, literal and fuzzy queries",done,crates/search/src/fuzzy.rs::a_reused_search_matches_a_one_off_search
+search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > keeps exact, prefix, substring, and metadata matches ahead of fuzzy matches",done,crates/search/src/fuzzy.rs::literal_matches_come_before_fuzzy_matches
+search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > matches missing letters and adjacent transpositions,done,crates/search/src/fuzzy.rs::missing_letters_and_swapped_letters_match
+search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > does not fuzzy-match blank, one-character, or unrelated queries",done,crates/search/src/fuzzy.rs::blank_single_letter_and_unrelated_queries_do_not_fuzzy_match
+search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > keeps multi-word command searches literal to avoid noisy results,done,crates/search/src/fuzzy.rs::queries_with_spaces_match_literally
+search,unit,src/lib/fuzzy-search.test.ts,"fuzzySearch > finds title words in any order, but not words spread into metadata",done,crates/search/src/fuzzy.rs::title_words_match_in_any_order_but_not_across_keywords
+search,unit,src/lib/fuzzy-search.test.ts,fuzzySearch > finds letters that start words,done,crates/search/src/fuzzy.rs::letters_that_start_words_match
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > reorders folders within the same parent,todo,
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > projects a folder under the previous visible folder when dragged right,todo,
 note-actions,unit,src/lib/hackmd-folder-dnd.test.ts,hackmd folder dnd helpers > moves folders back to root through the root drop target,todo,
@@ -1191,23 +1191,23 @@ editor-preview,unit,src/lib/local-image.test.ts,local image URLs > preserves the
 editor-preview,unit,src/lib/local-image.test.ts,local image URLs > keeps web images unchanged and does not guess a new draft location,todo,
 editor-preview,unit,src/lib/local-image.test.ts,local image URLs > does not turn %s into a local image,todo,
 editor-preview,unit,src/lib/local-image.test.ts,local image URLs > rejects a malformed protocol request: %s,todo,
-search,unit,src/lib/match-highlight.test.ts,"findMatchRanges > marks the whole query, ignoring case, including Chinese",todo,
-search,unit,src/lib/match-highlight.test.ts,"findMatchRanges > marks every word of a query with spaces, or nothing when one is missing",todo,
-search,unit,src/lib/match-highlight.test.ts,findMatchRanges > marks letters that start words or follow one another,todo,
-search,unit,src/lib/match-highlight.test.ts,findMatchRanges > leaves looser matches unmarked,todo,
+search,unit,src/lib/match-highlight.test.ts,"findMatchRanges > marks the whole query, ignoring case, including Chinese",done,crates/search/src/highlight.rs::the_whole_query_is_marked_in_any_case_and_in_chinese
+search,unit,src/lib/match-highlight.test.ts,"findMatchRanges > marks every word of a query with spaces, or nothing when one is missing",done,crates/search/src/highlight.rs::every_word_is_marked_or_nothing
+search,unit,src/lib/match-highlight.test.ts,findMatchRanges > marks letters that start words or follow one another,done,crates/search/src/highlight.rs::letters_that_start_words_or_follow_one_another_are_marked
+search,unit,src/lib/match-highlight.test.ts,findMatchRanges > leaves looser matches unmarked,done,crates/search/src/highlight.rs::looser_matches_are_left_unmarked
 trash-and-versions,unit,src/lib/note-comparison.test.ts,note comparison > adapts bare hunks without using a note title and preserves direction and Chinese text,todo,
 trash-and-versions,unit,src/lib/note-comparison.test.ts,note comparison > preserves missing final newlines and compares both complete sides,todo,
 trash-and-versions,unit,src/lib/note-comparison.test.ts,"note comparison > accepts an empty diff, but rejects invalid or incomplete patches",todo,
 trash-and-versions,unit,src/lib/note-comparison.test.ts,note comparison > checks combined line and UTF-8 byte limits before parsing,todo,
 saving-and-recovery,unit,src/lib/note-errors.test.ts,note errors > recognizes only confirmed missing notes,todo,
 saving-and-recovery,unit,src/lib/note-errors.test.ts,note errors > removes the Electron IPC prefix but keeps the original message,todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,HackMD note references > reads note URLs in their usual forms,todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,"HackMD note references > reads embeds and previews, tidying pasted paths and URLs",todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,HackMD note references > lists the keys a link to a note could use,todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,vault links > resolves relative Markdown links inside the vault only,todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,"vault links > collects links, embeds and previews, but not code or images",todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,writing links > writes relative vault links that resolve back to the target,todo,
-links-templates-comments,unit,src/lib/note-links.test.ts,writing links > names embeds by permalink when there is one,todo,
+links-templates-comments,unit,src/lib/note-links.test.ts,HackMD note references > reads note URLs in their usual forms,done,crates/search/src/links/tests.rs::note_urls_are_read_in_their_usual_forms
+links-templates-comments,unit,src/lib/note-links.test.ts,"HackMD note references > reads embeds and previews, tidying pasted paths and URLs",done,crates/search/src/links/tests.rs::embeds_and_previews_are_read_and_tidied
+links-templates-comments,unit,src/lib/note-links.test.ts,HackMD note references > lists the keys a link to a note could use,done,crates/search/src/links/tests.rs::a_note_lists_every_key_a_link_could_use
+links-templates-comments,unit,src/lib/note-links.test.ts,vault links > resolves relative Markdown links inside the vault only,done,crates/search/src/links/tests.rs::relative_markdown_links_resolve_inside_the_vault_only
+links-templates-comments,unit,src/lib/note-links.test.ts,"vault links > collects links, embeds and previews, but not code or images",done,crates/search/src/links/tests.rs::links_embeds_and_previews_are_collected_but_not_code_or_images
+links-templates-comments,unit,src/lib/note-links.test.ts,writing links > writes relative vault links that resolve back to the target,done,crates/search/src/links/tests.rs::relative_vault_links_resolve_back_to_their_target
+links-templates-comments,unit,src/lib/note-links.test.ts,writing links > names embeds by permalink when there is one,done,crates/search/src/links/tests.rs::embeds_are_named_by_permalink_when_there_is_one
 quick-capture,unit,src/lib/quick-capture-shortcuts.test.ts,"Quick Hack pin shortcut > accepts the default, `none`, and shortcuts with Command, Control or Alt",todo,
 quick-capture,unit,src/lib/quick-capture-shortcuts.test.ts,Quick Hack pin shortcut > turns away keys that would type into the note,todo,
 quick-capture,unit,src/lib/quick-capture-shortcuts.test.ts,"Quick Hack pin shortcut > turns away keys the editor, the system or the global hotkey already uses",todo,
