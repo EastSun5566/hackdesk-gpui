@@ -120,3 +120,27 @@ fn settings_screenshot() {
     common::redraw(&mut cx, window);
     shoot(&mut cx, "settings-vault");
 }
+
+#[test]
+fn finder_screenshot() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(root.join("fixtures/sample.md"), dir.path().join("HackDesk on GPUI.md")).unwrap();
+    std::fs::write(
+        dir.path().join("Meeting notes.md"),
+        "# Meeting notes\n\nShip the table grid next week.\n",
+    )
+    .unwrap();
+    std::fs::create_dir(dir.path().join("Projects")).unwrap();
+    std::fs::write(dir.path().join("Projects/Tables.md"), "# Tables\n").unwrap();
+    let (mut cx, window) = common::open_workbench(dir.path());
+    let start = std::time::Instant::now();
+    while cx.update(|app| window.read(app).unwrap().is_indexing()) {
+        assert!(start.elapsed().as_secs() < 10);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        common::redraw(&mut cx, window);
+    }
+    common::press(&mut cx, window, "/ t a b l e");
+    let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
+    save(&image, "note-finder");
+}

@@ -12,6 +12,7 @@
 //! This crate adds the GPUI parts:
 //! - `completion`: the completion menu's state.
 //! - `editor`: the GPUI view and element that draw it all and take input.
+//! - `finder`: the Note Finder's results.
 //! - `palette`: Quick Open and the command palette.
 //! - `rich`: Mermaid diagrams and math drawn as pictures.
 //! - `settings`: HackDesk's settings file, through `hackdesk-settings`.
@@ -27,6 +28,7 @@ pub use hackdesk_vault as vault;
 
 pub mod completion;
 pub mod editor;
+pub mod finder;
 pub mod palette;
 pub mod rich;
 pub mod settings;

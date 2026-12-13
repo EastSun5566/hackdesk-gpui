@@ -7,6 +7,9 @@
 //!   switches to its tab.
 //! - The status line shows the note's path and whether it is saved.
 //! - Cmd-P opens Quick Open and Cmd-K the command palette (see [`crate::palette`]).
+//! - The Note Finder at the top of the sidebar (`/` from the sidebar) finds notes by title, folder
+//!   and text (see [`crate::finder`]). The text is searched in the note index, which is updated
+//!   after each scan of the folder and each save.
 //! - Cmd-, opens the settings (see [`crate::settings_dialog`]). The folder shown is the Local Vault
 //!   folder the settings open, unless the app was started with a folder.
 //!
@@ -14,19 +17,37 @@
 //! at, so a file changed outside the app is not overwritten.
 
 use crate::editor::{Editor, EditorEvent, Theme};
+use crate::finder::{self, FinderResult};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
+use crate::search::{NoteIndex, NoteIndexOptions, ReadNotes, Scope};
 use crate::settings::{AppSettings, Update};
 use crate::settings_dialog::{SettingsDialog, SettingsDialogEvent};
+use crate::text_field::{TextField, TextFieldEvent};
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
     App, Context, CursorStyle, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
-    SharedString, Subscription, Window, actions, deferred, div, prelude::*, px, rgb,
+    SharedString, StyledText, Subscription, Task, Window, actions, deferred, div, prelude::*, px, rgb,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-actions!(workbench, [CloseTab, NextTab, PreviousTab, QuickOpen, CommandPalette, OpenSettings]);
+actions!(
+    workbench,
+    [
+        CloseTab,
+        NextTab,
+        PreviousTab,
+        QuickOpen,
+        CommandPalette,
+        OpenSettings,
+        FocusNoteFinder,
+        FinderNext,
+        FinderPrevious,
+        FinderOpen,
+        FinderLeave,
+    ]
+);
 
 /// The workbench's key bindings.
 pub fn bind_keys(cx: &mut App) {
@@ -39,6 +60,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary("cmd-k", "ctrl-k"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-shift-p", "ctrl-shift-p"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-,", "ctrl-,"), OpenSettings, context),
+        // Only from the sidebar, so `/` still types in a note, as in HackDesk.
+        KeyBinding::new("/", FocusNoteFinder, Some("Sidebar")),
+        KeyBinding::new("down", FinderNext, Some("NoteFinder")),
+        KeyBinding::new("up", FinderPrevious, Some("NoteFinder")),
+        KeyBinding::new("enter", FinderOpen, Some("NoteFinder")),
+        KeyBinding::new("escape", FinderLeave, Some("NoteFinder")),
         KeyBinding::new("ctrl-tab", NextTab, context),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, context),
     ]);
@@ -93,6 +120,16 @@ pub struct Workbench {
     /// Quick Open or the command palette, while it is open.
     palette: Option<(Entity<Palette>, Subscription)>,
     settings_dialog: Option<(Entity<SettingsDialog>, Subscription)>,
+    /// The full-text index of the folder's notes; `None` without a settings folder to keep it in.
+    index: Option<NoteIndex>,
+    /// The index update in progress.
+    indexing: Option<Task<()>>,
+    finder: Entity<TextField>,
+    _finder_events: Subscription,
+    /// Notes whose text matched the finder's query: note id → snippet.
+    text_matches: HashMap<String, String>,
+    pub finder_results: Vec<FinderResult>,
+    pub finder_selected: usize,
 }
 
 impl Workbench {
@@ -106,6 +143,10 @@ impl Workbench {
         let folders = Arc::new(RwLock::new(Configured::default()));
         let shared = folders.clone();
         let source: FolderSource = Box::new(move || Ok(shared.read().expect("folder list lock").clone()));
+        let index = Self::open_index(home, folders.clone());
+        let finder = cx.new(|cx| TextField::new("", "Search notes", cx));
+        let finder_events =
+            cx.subscribe(&finder, |this, _, TextFieldEvent::Changed, cx| this.refresh_finder(cx));
         let mut workbench = Self {
             focus_handle: cx.focus_handle(),
             vault: VaultService::new(source),
@@ -120,10 +161,112 @@ impl Workbench {
             status,
             palette: None,
             settings_dialog: None,
+            index,
+            indexing: None,
+            finder,
+            _finder_events: finder_events,
+            text_matches: HashMap::new(),
+            finder_results: Vec::new(),
+            finder_selected: 0,
         };
         workbench.root = workbench.update_folders();
-        workbench.rescan();
+        workbench.rescan(cx);
         workbench
+    }
+
+    /// The note index, in its own file next to HackDesk's (`~/.hackdesk/cache`), so the two apps
+    /// never share one while this port is a prototype.
+    fn open_index(home: &Path, folders: Arc<RwLock<Configured>>) -> Option<NoteIndex> {
+        let reader: FolderSource = Box::new(move || Ok(folders.read().expect("folder list lock").clone()));
+        let reader = VaultService::new(reader);
+        let read_notes: Arc<ReadNotes> = Arc::new(move |snapshot, notes| {
+            reader.read_notes_for_index(snapshot, notes).map_err(|e| e.to_string())
+        });
+        Some(NoteIndex::new(NoteIndexOptions {
+            path: home.join(".hackdesk").join("cache").join("notes-gpui.sqlite"),
+            read_notes,
+            keep_hackmd_notes: false,
+            log: Arc::new(|message: &str| eprintln!("{message}")),
+        }))
+    }
+
+    /// Brings the index up to date with the snapshot, then searches again.
+    fn reindex(&mut self, cx: &mut Context<Self>) {
+        let (Some(index), Some(snapshot)) = (&self.index, &self.snapshot) else { return };
+        let done = index.index_vault(snapshot.clone());
+        self.indexing = Some(cx.spawn(async move |this, cx| {
+            done.await;
+            this.update(cx, |this, cx| {
+                this.indexing = None;
+                this.refresh_finder(cx);
+            })
+            .ok();
+        }));
+    }
+
+    /// Whether the index is being updated.
+    pub fn is_indexing(&self) -> bool {
+        self.indexing.is_some()
+    }
+
+    /// The finder's search box.
+    pub fn finder(&self) -> &Entity<TextField> {
+        &self.finder
+    }
+
+    /// Finds the notes that match the finder's query.
+    fn refresh_finder(&mut self, cx: &mut Context<Self>) {
+        let query = self.finder.read(cx).text().trim().to_owned();
+        self.text_matches.clear();
+        if let (Some(index), Some(snapshot)) = (&self.index, &self.snapshot)
+            && !query.is_empty()
+        {
+            let scope = Scope::Local { vault_id: snapshot.vault_id.clone() };
+            let found = index.search(&query, &scope, None);
+            self.text_matches = found.matches.into_iter().map(|m| (m.note_id, m.snippet)).collect();
+        }
+        self.finder_results = self
+            .snapshot
+            .as_ref()
+            .map(|s| finder::results(s, &query, &self.text_matches))
+            .unwrap_or_default();
+        self.finder_selected = 0;
+        cx.notify();
+    }
+
+    fn focus_note_finder(&mut self, _: &FocusNoteFinder, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.finder.focus_handle(cx), cx);
+        cx.notify();
+    }
+
+    fn finder_next(&mut self, _: &FinderNext, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_finder(1, cx);
+    }
+
+    fn finder_previous(&mut self, _: &FinderPrevious, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_finder(-1, cx);
+    }
+
+    fn step_finder(&mut self, step: isize, cx: &mut Context<Self>) {
+        let len = self.finder_results.len() as isize;
+        if len > 0 {
+            self.finder_selected = (self.finder_selected as isize + step).rem_euclid(len) as usize;
+            cx.notify();
+        }
+    }
+
+    fn finder_open(&mut self, _: &FinderOpen, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(result) = self.finder_results.get(self.finder_selected) {
+            let id = result.note_id.clone();
+            self.open_note(&id, window, cx);
+        }
+    }
+
+    /// Clears the finder and goes back to the note, or to the sidebar.
+    fn finder_leave(&mut self, _: &FinderLeave, window: &mut Window, cx: &mut Context<Self>) {
+        self.finder.update(cx, |field, cx| field.set_text("", cx));
+        self.refresh_finder(cx);
+        self.focus_content(window, cx);
     }
 
     /// Tells `vault` which folders it may open, and returns the one to show.
@@ -139,13 +282,16 @@ impl Workbench {
         active
     }
 
-    fn rescan(&mut self) {
+    fn rescan(&mut self, cx: &mut Context<Self>) {
         self.snapshot = None;
-        let Some(root) = &self.root else { return };
-        match self.vault.scan(root) {
-            Ok(snapshot) => self.snapshot = Some(snapshot),
-            Err(e) => self.status = Some(format!("Cannot read the folder: {e}")),
+        if let Some(root) = &self.root {
+            match self.vault.scan(root) {
+                Ok(snapshot) => self.snapshot = Some(snapshot),
+                Err(e) => self.status = Some(format!("Cannot read the folder: {e}")),
+            }
         }
+        self.refresh_finder(cx);
+        self.reindex(cx);
     }
 
     /// The last error, as the status line shows it.
@@ -247,6 +393,7 @@ impl Workbench {
                 tab.editor.update(cx, |editor, cx| editor.mark_saved(cx));
                 self.snapshot = Some(changed.snapshot);
                 self.status = None;
+                self.reindex(cx);
             }
             Err(e) => self.status = Some(format!("Not saved: {e}")),
         }
@@ -336,6 +483,7 @@ impl Workbench {
             Target::Command(Command::NextTab) => self.cycle(1, window, cx),
             Target::Command(Command::PreviousTab) => self.cycle(-1, window, cx),
             Target::Command(Command::OpenSettings) => self.open_settings(window, cx),
+            Target::Command(Command::FocusNoteFinder) => self.focus_note_finder(&FocusNoteFinder, window, cx),
         }
     }
 
@@ -424,7 +572,7 @@ impl Workbench {
         }
         self.root = root;
         self.open_folders.clear();
-        self.rescan();
+        self.rescan(cx);
         cx.notify();
     }
 
@@ -483,9 +631,20 @@ impl Workbench {
                         RowKind::Note { id } => this.open_note(id, window, cx),
                     }),
                 )
+                .into_any_element()
         });
+        let searching = !self.finder.read(cx).text().trim().is_empty();
+        let list: Vec<gpui::AnyElement> =
+            if searching { self.render_finder_results(&active_id, cx) } else { rows.collect() };
         div()
             .id("sidebar")
+            .key_context("Sidebar")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::focus_note_finder))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| window.focus(&this.focus_handle, cx)),
+            )
             .flex()
             .flex_col()
             .w(px(260.))
@@ -500,7 +659,91 @@ impl Workbench {
             .text_size(px(14.))
             .text_color(Theme::text())
             .child(div().px(px(8.)).py(px(6.)).text_color(Theme::muted()).child(SharedString::from(name)))
-            .children(rows)
+            .child(
+                div()
+                    .key_context("NoteFinder")
+                    .on_action(cx.listener(Self::finder_next))
+                    .on_action(cx.listener(Self::finder_previous))
+                    .on_action(cx.listener(Self::finder_open))
+                    .on_action(cx.listener(Self::finder_leave))
+                    .mx(px(4.))
+                    .mb(px(6.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(6.))
+                    .bg(Theme::background())
+                    .border_1()
+                    .border_color(Theme::quote_bar())
+                    .child(self.finder.clone()),
+            )
+            .children(list)
+    }
+
+    fn render_finder_results(
+        &self,
+        active_id: &Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
+        if self.finder_results.is_empty() {
+            return vec![
+                div()
+                    .px(px(8.))
+                    .py(px(6.))
+                    .text_color(Theme::muted())
+                    .child("No matching notes")
+                    .into_any_element(),
+            ];
+        }
+        let match_style = gpui::HighlightStyle {
+            color: Some(Theme::text()),
+            font_weight: Some(gpui::FontWeight::BOLD),
+            ..Default::default()
+        };
+        self.finder_results
+            .iter()
+            .enumerate()
+            .map(|(i, result)| {
+                let current = Some(&result.note_id) == active_id.as_ref();
+                let id = result.note_id.clone();
+                let snippet = result.snippet.as_deref().map(|snippet| {
+                    let (text, matches) = finder::split_snippet(snippet);
+                    div().text_size(px(12.)).text_color(Theme::muted()).line_clamp(2).child(
+                        StyledText::new(text).with_highlights(matches.into_iter().map(|r| (r, match_style))),
+                    )
+                });
+                div()
+                    .id(("result", i))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(4.))
+                    .when(i == self.finder_selected, |d| d.bg(rgb(0xeceef1)))
+                    .when(current, |d| d.bg(Theme::selection()))
+                    .hover(|d| d.bg(rgb(0xeceef1)))
+                    .child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .child(div().truncate().child(SharedString::from(result.title.clone())))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(12.))
+                                    .text_color(Theme::muted())
+                                    .child(SharedString::from(result.folder.clone())),
+                            ),
+                    )
+                    .children(snippet)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, window, cx| this.open_note(&id, window, cx)),
+                    )
+                    .into_any_element()
+            })
+            .collect()
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -604,7 +847,6 @@ impl Render for Workbench {
         div()
             .id("workbench")
             .key_context("Workbench")
-            .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_active))
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))

@@ -51,6 +51,7 @@ pub enum Command {
     NextTab,
     PreviousTab,
     OpenSettings,
+    FocusNoteFinder,
 }
 
 struct CommandInfo {
@@ -105,6 +106,13 @@ const COMMANDS: &[CommandInfo] = &[
         description: "Manage the HackDesk title, appearance, and HackMD API token.",
         keywords: &["preferences", "token", "appearance", "theme"],
         shortcut: "⌘,",
+    },
+    CommandInfo {
+        command: Command::FocusNoteFinder,
+        label: "Focus Note Finder",
+        description: "Focus workspace note search.",
+        keywords: &["search", "filter", "find", "workspace", "notes"],
+        shortcut: "/",
     },
 ];
 

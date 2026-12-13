@@ -118,6 +118,12 @@ unit tests under them often test one way of building it.
     (theme mode) and Vault (open, add, forget folders) work. Modes and themes are saved but not
     applied yet. Each change saves at once, as in HackDesk; the title saves on every key rather
     than after a pause. Tokens are not supported yet: the keyring reads as unavailable.
+  - The Note Finder at the top of the sidebar (`/` from the sidebar, or Focus Note Finder) finds
+    notes by title, folder and text, with HackDesk's ordering and snippets. The note index is
+    kept in `~/.hackdesk/cache/notes-gpui.sqlite`, not HackDesk's `notes.sqlite`, while this is a
+    prototype. It searches on every key, on the main thread, where HackDesk waits 150 ms and asks
+    its main process. The finder's filters, sort modes, folder scope and batched list are not
+    ported yet.
 
 Places where a ported crate does not do exactly what HackDesk does, and why.
 
