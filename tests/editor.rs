@@ -87,3 +87,17 @@ fn only_lines_in_view_and_the_cursor_line_are_shaped() {
         assert!((cursor.y - first.y - row * 499.).abs() < px(0.5), "{cursor:?} {first:?} {row:?}");
     });
 }
+
+#[test]
+fn a_containers_markers_show_while_the_cursor_is_inside_it() {
+    let text = ":::info\nbody\n:::\nafter";
+    let opener_width = |cursor: usize| {
+        let (mut cx, window) = common::open(text, cursor);
+        cx.update(|app| {
+            let editor = window.read(app).unwrap();
+            editor.caret_position(7).unwrap().0.x - editor.caret_position(0).unwrap().0.x
+        })
+    };
+    assert!(opener_width(text.find("body").unwrap()) > px(10.));
+    assert_eq!(opener_width(text.find("after").unwrap()), px(0.));
+}

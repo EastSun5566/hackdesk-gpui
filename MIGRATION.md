@@ -157,6 +157,9 @@ Places where a ported crate does not do exactly what HackDesk does, and why.
   - The editor draws HackMD's inline marks with HackDesk's theme, except what a run of one
     size cannot show: sub- and superscript and `<small>` are plain text, and `||spoiler||` is
     blacked out rather than blurred. Emoji shortcodes show the emoji away from the cursor.
+  - Alerts get a coloured edge and their title; containers get HackDesk's tints, and their
+    markers hide away from the block. The alert title takes the accent colour, not the alert's
+    own, and the icon before it is not drawn yet.
   - `analyze_cached` keeps each line's HackMD decorations by line text, like
     `hfm-document-index.ts`, so an edit recognizes only the lines it changed.
 - **`document`**

@@ -61,12 +61,13 @@ impl DisplayLine {
         let info = analysis.lines[n];
         let local = |r: &Range<usize>| r.start.max(line.start) - line.start..r.end.min(line.end) - line.start;
 
-        // Syntax on this line, merged where ranges overlap.
+        // Syntax on this line, merged where ranges overlap. Touching ranges stay apart, so a
+        // replacement next to hidden syntax (`> ` then `[!TIP]`) is still drawn.
         let mut syntax: Vec<(Range<usize>, Option<&'static str>)> = Vec::new();
         for s in analysis.syntax_on(n) {
             let r = local(&s.range);
             match syntax.last_mut() {
-                Some((last, _)) if r.start <= last.end => last.end = last.end.max(r.end),
+                Some((last, _)) if r.start < last.end => last.end = last.end.max(r.end),
                 _ => syntax.push((r, s.replace)),
             }
         }
@@ -337,5 +338,44 @@ mod tests {
         assert!(meta.muted && meta.emphasis);
         // Other marks on a fence line are not drawn: the info string is not Markdown.
         assert_eq!(line("```js :tada:\n```", 0, false).text, "```js :tada:");
+    }
+
+    #[test]
+    fn an_alert_marker_becomes_its_title() {
+        assert_eq!(line("> [!TIP]\n> text", 0, false).text, "Tip");
+        assert_eq!(line("> [!warning] Mind it\n> text", 0, false).text, "Mind it");
+        assert_eq!(line("> [!TIP]\n> text", 0, true).text, "> [!TIP]");
+    }
+
+    #[test]
+    fn container_markers_hide_unless_still_being_typed() {
+        let text = ":::info Title\nbody\n:::";
+        assert_eq!(line(text, 0, false).text, "");
+        assert_eq!(line(text, 2, false).text, "");
+        assert_eq!(line(":::info\nbody", 0, false).text, ":::info");
+        assert_eq!(line(":::spoiler Answer\nbody\n:::", 0, false).text, "▸ Answer");
+        assert_eq!(line(":::spoiler Answer {state=\"open\"}\nbody\n:::", 0, false).text, "▾ Answer");
+        assert_eq!(line(":::spoiler\nbody\n:::", 0, false).text, "▸ Details");
+    }
+
+    #[test]
+    fn panel_lines_know_their_block() {
+        let a = analyze("intro\n:::danger\nbody\n:::\n\n> [!NOTE]\n> a");
+        let kinds: Vec<_> = a.lines.iter().map(|l| l.panel.map(|p| (p.variant, p.first, p.last))).collect();
+        let danger = Some(("danger", 1, 3));
+        let note = Some(("note", 5, 6));
+        assert_eq!(kinds, [None, danger, danger, danger, None, note, note]);
+        // Tables are drawn as tables, not panels.
+        assert!(analyze("| a | b |\n| --- | --- |\n| 1 | 2 |").lines.iter().all(|l| l.panel.is_none()));
+    }
+
+    #[test]
+    fn a_panels_markers_show_while_the_cursor_is_in_it() {
+        let a = analyze(":::info\nbody\n:::\nafter");
+        let shows = |n: usize, cursor: usize| a.lines[n].shows_source(n, cursor);
+        // The cursor on "body" reveals the opener and closer, not other lines.
+        assert!(shows(0, 1) && shows(2, 1) && shows(1, 1));
+        assert!(!shows(0, 3) && !shows(2, 3));
+        assert!(!a.lines[3].shows_source(3, 1));
     }
 }

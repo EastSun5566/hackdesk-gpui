@@ -19,6 +19,7 @@ use crate::completion::Menu;
 use crate::display::{DisplayLine, Style as RunStyle};
 use crate::document::Document;
 use crate::document::completions::{self, Host, LocalTime};
+use crate::markdown::hfm::BlockKind;
 use crate::markdown::{self, Analysis, Block, RichKind};
 use crate::rich::{self, Picture};
 use gpui::{
@@ -133,6 +134,27 @@ impl Theme {
     }
     fn selection() -> Hsla {
         gpui::rgba(0x0969da33).into()
+    }
+    /// A container's fill, from HackDesk's light container tints.
+    fn container_tint(variant: &str) -> Hsla {
+        match variant {
+            "success" => rgb(0xd7f0de),
+            "warning" => rgb(0xf8ebcc),
+            "danger" => rgb(0xfce0e0),
+            "spoiler" => rgb(0xf3f4f6),
+            _ => rgb(0xe0defe),
+        }
+        .into()
+    }
+    /// An alert's edge, from HackDesk's light theme.
+    fn alert_bar(variant: &str) -> Hsla {
+        match variant {
+            "tip" => rgb(0x357520),
+            "warning" => rgb(0xb45309),
+            "caution" => rgb(0xdc2626),
+            _ => rgb(0x564dff),
+        }
+        .into()
     }
     /// `==mark==`, a highlighter yellow.
     fn highlight() -> Hsla {
@@ -759,6 +781,11 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// Where source line `n` starts. There is a `LaidLine` for every source line.
+    fn line_start(&self, n: u32) -> usize {
+        self.lines.get(n as usize).map_or(usize::MAX, |l| l.source.start)
+    }
+
     /// The line holding source offset `offset`.
     fn line_at(&self, offset: usize) -> Option<&LaidLine> {
         let n = self.lines.partition_point(|l| l.source.end < offset);
@@ -828,6 +855,8 @@ fn lay_out(
     for (n, source) in line_ranges.iter().cloned().enumerate() {
         let info = editor.analysis.lines.get(n).copied().unwrap_or_default();
         let active = n == cursor_line;
+        // Lines drawn as their source: the cursor's, and the markers of a panel it is in.
+        let source_shown = info.shows_source(n, cursor_line);
         let block = block_of[n].map(|i| &editor.analysis.blocks[i]);
         // A rich block shows its picture instead of its source unless the cursor is inside it.
         let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));
@@ -869,7 +898,7 @@ fn lay_out(
             y += font_size * 0.5; // space above headings
         }
         let indent = px(Theme::QUOTE_INDENT) * info.quote_depth as f32;
-        let key = Heights::key(&text[source.clone()], info, active);
+        let key = Heights::key(&text[source.clone()], info, source_shown);
         let estimate = heights.by_key.get(&key).copied().unwrap_or(line_height);
         if !active && (y + estimate <= visible.start || y >= visible.end) {
             let line_origin = point(origin.x + indent, y);
@@ -891,7 +920,7 @@ fn lay_out(
             continue;
         }
 
-        let display = DisplayLine::build(text, n, source.clone(), &editor.analysis, active);
+        let display = DisplayLine::build(text, n, source.clone(), &editor.analysis, source_shown);
         let marked = if active {
             editor.doc.marked.clone().map(|m| m.start - source.start..m.end - source.start)
         } else {
@@ -1081,18 +1110,43 @@ impl Element for EditorElement {
         let in_view: Vec<&LaidLine> =
             layout.lines.iter().filter(|l| l.bottom() > view.top() && l.origin.y < view.bottom()).collect();
 
-        // Block backgrounds: code blocks and quote bars.
-        for line in in_view.iter().copied() {
+        // Block backgrounds: code blocks, containers, quote bars and alert edges.
+        for (i, line) in in_view.iter().copied().enumerate() {
+            let info = line.display.info;
             let row = Bounds::new(point(bounds.left(), line.origin.y), size(bounds.size.width, line.height));
-            if matches!(line.display.info.block, Block::Code | Block::Fence) {
+            if matches!(info.block, Block::Code | Block::Fence) {
                 window.paint_quad(fill(row.extend_x(px(8.)), Theme::code_background()));
             }
-            for depth in 0..line.display.info.quote_depth {
+            let panel = info.panel;
+            if let Some(p) = panel.filter(|p| p.kind == BlockKind::Container) {
+                // Rounded at the panel's ends. Inside it, a row reaches down to the next line, so
+                // no seam shows between rows.
+                let first = line.source.start == layout.line_start(p.first);
+                let last = line.source.start == layout.line_start(p.last);
+                let next_top = in_view.get(i + 1).filter(|_| !last).map_or(row.bottom(), |l| l.origin.y);
+                let row = Bounds::from_corners(row.origin, point(row.right(), next_top.max(row.bottom())));
+                let r = px(6.);
+                let corners = gpui::Corners {
+                    top_left: if first { r } else { px(0.) },
+                    top_right: if first { r } else { px(0.) },
+                    bottom_left: if last { r } else { px(0.) },
+                    bottom_right: if last { r } else { px(0.) },
+                };
+                window.paint_quad(
+                    fill(row.extend_x(px(12.)), Theme::container_tint(p.variant)).corner_radii(corners),
+                );
+            }
+            for depth in 0..info.quote_depth {
                 let x = bounds.left() + px(Theme::QUOTE_INDENT) * depth as f32;
-                window.paint_quad(fill(
-                    Bounds::new(point(x, line.origin.y), size(px(3.), line.height)),
-                    Theme::quote_bar(),
-                ));
+                // An alert's edge replaces its quote bar, as on hackmd.io.
+                let (width, color) = match panel {
+                    Some(p) if depth == 0 && p.kind == BlockKind::Alert => {
+                        (px(4.), Theme::alert_bar(p.variant))
+                    }
+                    _ => (px(3.), Theme::quote_bar()),
+                };
+                window
+                    .paint_quad(fill(Bounds::new(point(x, line.origin.y), size(width, line.height)), color));
             }
         }
 

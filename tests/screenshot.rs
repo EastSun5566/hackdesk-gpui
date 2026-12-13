@@ -39,5 +39,6 @@ fn screenshots() {
     shoot("cursor-in-mermaid", "  A[打開筆記]");
     shoot("hackmd-marks-hidden", "A paragraph with");
     shoot("hackmd-marks-active", "Marks:");
+    shoot("panels-in-container", "A container, tinted");
     shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
 }

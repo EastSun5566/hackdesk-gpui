@@ -19,7 +19,7 @@ pub(crate) static CONTAINER_LINE: LazyLock<Regex> =
 static TABLE_DELIMITER: LazyLock<Regex> =
     LazyLock::new(|| regex(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$"));
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlockKind {
     Alert,
     Container,

@@ -23,7 +23,7 @@ pub mod lists;
 pub mod panels;
 pub mod tables;
 
-use hfm::{HiddenWidget, LineDecorations, MarkKind};
+use hfm::{BlockKind, HiddenWidget, LineDecorations, MarkKind};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -47,6 +47,32 @@ pub enum Block {
 pub struct LineInfo {
     pub block: Block,
     pub quote_depth: u8,
+    /// The alert or container the line is in.
+    pub panel: Option<Panel>,
+}
+
+impl LineInfo {
+    /// Whether line `n` shows its source when the cursor is on `cursor_line`: its own line, or,
+    /// for a panel's opener and closer, any line of the panel. HackDesk reveals them so.
+    pub fn shows_source(&self, n: usize, cursor_line: usize) -> bool {
+        n == cursor_line
+            || self.panel.is_some_and(|p| {
+                let n = n as u32;
+                (p.first..=p.last).contains(&(cursor_line as u32)) && (n == p.opener || p.closer == Some(n))
+            })
+    }
+}
+
+/// An alert (`> [!NOTE]`) or container (`:::info`) block. Lines count from 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Panel {
+    pub kind: BlockKind,
+    /// `note`, `info`, …, lowercase.
+    pub variant: &'static str,
+    pub first: u32,
+    pub last: u32,
+    pub opener: u32,
+    pub closer: Option<u32>,
 }
 
 /// An inline style. Several may overlap (bold inside a link).
@@ -330,6 +356,7 @@ pub fn analyze_cached(text: &str, cache: &mut LineCache) -> Analysis {
     }
 
     hackmd_syntax(text, &line_ranges, cache, &mut out);
+    hackmd_panels(text, &line_ranges, &mut out);
     out.syntax.sort_by_key(|s| s.range.start);
     out.line_spans = index_by_line(&line_ranges, out.spans.iter().map(|s| &s.range));
     out.line_syntax = index_by_line(&line_ranges, out.syntax.iter().map(|s| &s.range));
@@ -389,6 +416,78 @@ fn hackmd_syntax(text: &str, line_ranges: &[Range<usize>], cache: &mut LineCache
             });
             out.syntax.push(Syntax { range: at(&hidden.range), replace });
         }
+    }
+}
+
+/// Marks the lines of alerts and containers, and hides their markers: an alert's `[!NOTE]`
+/// becomes its title, a container's `:::info` and closing `:::` hide, a spoiler's `:::spoiler`
+/// becomes a disclosure mark. A container still being typed, with no closer, keeps its opener.
+fn hackmd_panels(text: &str, line_ranges: &[Range<usize>], out: &mut Analysis) {
+    let lines: Vec<&str> = line_ranges.iter().map(|r| &text[r.clone()]).collect();
+    for block in hfm::block_ranges(&lines) {
+        if block.kind == BlockKind::Table {
+            continue;
+        }
+        // `block_ranges` counts lines from 1.
+        let panel = Panel {
+            kind: block.kind,
+            variant: block.variant,
+            first: block.start_line as u32 - 1,
+            last: block.end_line as u32 - 1,
+            opener: block.opener_line as u32 - 1,
+            closer: block.closer.as_ref().map(|c| c.line as u32 - 1),
+        };
+        for info in &mut out.lines[panel.first as usize..=panel.last as usize] {
+            info.panel = Some(panel);
+        }
+        let at = |line: u32, r: &Range<usize>| {
+            let start = line_ranges[line as usize].start;
+            start + r.start..start + r.end
+        };
+        let opener = &block.opener;
+        let line = lines[panel.opener as usize];
+        let hidden = match block.kind {
+            BlockKind::Alert => vec![match &block.title {
+                // A title of its own replaces the default one.
+                Some(title) => (opener.start..title.start, None),
+                None => (opener.clone(), Some(alert_title(block.variant))),
+            }],
+            _ if block.closer.is_none() => continue,
+            _ if block.variant == "spoiler" => spoiler_opener(line, opener.clone()),
+            _ => vec![(opener.clone(), None)],
+        };
+        out.syntax
+            .extend(hidden.into_iter().map(|(r, replace)| Syntax { range: at(panel.opener, &r), replace }));
+        if let Some(closer) = &block.closer {
+            out.syntax.push(Syntax { range: at(closer.line as u32 - 1, &closer.range), replace: None });
+        }
+    }
+}
+
+/// What a spoiler opener hides, as HackDesk does: everything before its summary becomes a
+/// disclosure mark, and its attributes hide. With no summary it reads "Details".
+fn spoiler_opener(line: &str, opener: Range<usize>) -> Vec<(Range<usize>, Option<&'static str>)> {
+    let Some(spoiler) = hfm::parse_spoiler_opener(line) else { return Vec::new() };
+    let Some(summary) = spoiler.summary else {
+        return vec![(opener, Some(if spoiler.open { "▾ Details" } else { "▸ Details" }))];
+    };
+    let mut hidden = vec![(opener.start..summary.start, Some(if spoiler.open { "▾ " } else { "▸ " }))];
+    match spoiler.params {
+        Some(params) if params.start >= summary.end => hidden.push((summary.end..opener.end, None)),
+        Some(params) if params.start > summary.start => hidden.push((params, None)),
+        _ => {}
+    }
+    hidden
+}
+
+/// An alert's default title, as hackmd.io shows it.
+fn alert_title(variant: &str) -> &'static str {
+    match variant {
+        "tip" => "Tip",
+        "important" => "Important",
+        "warning" => "Warning",
+        "caution" => "Caution",
+        _ => "Note",
     }
 }
 

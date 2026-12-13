@@ -17,6 +17,17 @@ A spoiler: ||the butler did it||. A bare link: https://hackmd.io, then a break<b
 
 [^1]: The footnote's text.
 
+:::info
+A container, tinted by its name.
+:::
+
+:::warning
+Its opener and closer show while the cursor is inside it.
+:::
+
+> [!TIP]
+> An alert has a coloured edge and a title.
+
 ## 中文與 Emoji
 
 這是一段中文，包含**粗體**與 `程式碼`，還有 emoji 🙂。
