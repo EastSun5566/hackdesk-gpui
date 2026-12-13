@@ -43,3 +43,34 @@ fn screenshots() {
     shoot("table-in-source", "| **Tables**");
     shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
 }
+
+#[test]
+fn workbench_screenshot() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(root.join("fixtures/sample.md"), dir.path().join("HackDesk on GPUI.md")).unwrap();
+    std::fs::write(dir.path().join("Meeting notes.md"), "# Meeting notes\n\n- [ ] Ship the workbench\n")
+        .unwrap();
+    std::fs::create_dir(dir.path().join("Projects")).unwrap();
+    std::fs::write(dir.path().join("Projects/Roadmap.md"), "# Roadmap\n").unwrap();
+    let (mut cx, window) = common::open_workbench(dir.path());
+    cx.update(|app| {
+        window
+            .update(app, |w, window, cx| {
+                w.toggle_folder("Projects", cx);
+                let ids: Vec<String> = w.snapshot().unwrap().notes.iter().map(|n| n.id.clone()).collect();
+                for id in ids.iter().rev() {
+                    w.open_note(id, window, cx);
+                }
+                let sample = w.tabs.iter().position(|t| t.title == "HackDesk on GPUI").unwrap();
+                let id = w.tabs[sample].note_id.clone();
+                w.open_note(&id, window, cx);
+            })
+            .unwrap()
+    });
+    common::press(&mut cx, window, "! ctrl-s x");
+    let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
+    let path = root.join(".local/shots/workbench.png");
+    image.save(&path).unwrap();
+    println!("wrote {}", path.display());
+}

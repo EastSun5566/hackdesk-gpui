@@ -18,6 +18,7 @@ mod scan;
 mod service;
 pub mod watch;
 
+pub use scan::compare_names;
 pub use service::{Changed, Configured, FolderList, IndexedNote, NewNote, VaultService};
 
 use serde::Serialize;

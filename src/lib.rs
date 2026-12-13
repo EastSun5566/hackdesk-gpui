@@ -11,11 +11,14 @@
 //! - `completion`: the completion menu's state.
 //! - `editor`: the GPUI view and element that draw it all and take input.
 //! - `rich`: Mermaid diagrams and math drawn as pictures.
+//! - `workbench`: a window's sidebar, tabs and editors over a Local Vault folder.
 
 pub use hackdesk_document as document;
 pub use hackdesk_markdown as markdown;
 pub use hackdesk_markdown::display;
+pub use hackdesk_vault as vault;
 
 pub mod completion;
 pub mod editor;
 pub mod rich;
+pub mod workbench;

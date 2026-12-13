@@ -2918,12 +2918,14 @@ dependencies = [
  "gtk",
  "hackdesk-document",
  "hackdesk-markdown",
+ "hackdesk-vault",
  "image",
  "jiff",
  "katex-native",
  "pele-rs",
  "raw-window-handle",
  "resvg 0.45.1",
+ "tempfile",
  "wry",
 ]
 

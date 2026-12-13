@@ -25,6 +25,7 @@ gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["x11", "wayland"] }
 hackdesk-document = { path = "crates/document" }
 hackdesk-markdown = { path = "crates/markdown" }
+hackdesk-vault = { path = "crates/vault" }
 # The local time, for `[time=]` completions.
 jiff = "0.2"
 # Rich blocks drawn as pictures: Mermaid with pele-rs (a Rust port of the pele renderer HackDesk
@@ -35,6 +36,7 @@ resvg = { version = "0.45", default-features = false, features = ["text", "syste
 image = { version = "0.25", default-features = false }
 
 [dev-dependencies]
+tempfile.workspace = true
 gpui = { version = "0.3.0", features = ["test-support"] }
 gpui_platform = { version = "0.3.0", features = ["test-support", "bench-support"] }
 gpui_renderer_wgpu = "0.3.0"

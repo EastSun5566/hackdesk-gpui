@@ -112,33 +112,33 @@ pub fn bind_keys(cx: &mut App) {
 pub struct Theme;
 
 impl Theme {
-    const BASE: f32 = 16.;
-    fn text() -> Hsla {
+    pub(crate) const BASE: f32 = 16.;
+    pub(crate) fn text() -> Hsla {
         rgb(0x24292f).into()
     }
-    fn muted() -> Hsla {
+    pub(crate) fn muted() -> Hsla {
         rgb(0x8c959f).into()
     }
-    fn accent() -> Hsla {
+    pub(crate) fn accent() -> Hsla {
         rgb(0x0969da).into()
     }
-    fn background() -> Hsla {
+    pub(crate) fn background() -> Hsla {
         rgb(0xffffff).into()
     }
-    fn code_background() -> Hsla {
+    pub(crate) fn code_background() -> Hsla {
         rgb(0xf3f4f6).into()
     }
-    fn quote_bar() -> Hsla {
+    pub(crate) fn quote_bar() -> Hsla {
         rgb(0xd0d7de).into()
     }
-    fn error() -> Hsla {
+    pub(crate) fn error() -> Hsla {
         rgb(0xcf222e).into()
     }
-    fn selection() -> Hsla {
+    pub(crate) fn selection() -> Hsla {
         gpui::rgba(0x0969da33).into()
     }
     /// A container's fill, from HackDesk's light container tints.
-    fn container_tint(variant: &str) -> Hsla {
+    pub(crate) fn container_tint(variant: &str) -> Hsla {
         match variant {
             "success" => rgb(0xd7f0de),
             "warning" => rgb(0xf8ebcc),
@@ -149,7 +149,7 @@ impl Theme {
         .into()
     }
     /// An alert's edge, from HackDesk's light theme.
-    fn alert_bar(variant: &str) -> Hsla {
+    pub(crate) fn alert_bar(variant: &str) -> Hsla {
         match variant {
             "tip" => rgb(0x357520),
             "warning" => rgb(0xb45309),
@@ -159,19 +159,19 @@ impl Theme {
         .into()
     }
     /// `==mark==`, a highlighter yellow.
-    fn highlight() -> Hsla {
+    pub(crate) fn highlight() -> Hsla {
         rgb(0xfff3a3).into()
     }
 
-    fn sans() -> &'static str {
+    pub(crate) fn sans() -> &'static str {
         if cfg!(target_os = "macos") { ".SystemUIFont" } else { "Inter" }
     }
-    fn mono() -> &'static str {
+    pub(crate) fn mono() -> &'static str {
         if cfg!(target_os = "macos") { "Menlo" } else { "JetBrains Mono" }
     }
 
     /// Font size for a line's block. Headings get bigger.
-    fn font_size(block: Block) -> f32 {
+    pub(crate) fn font_size(block: Block) -> f32 {
         match block {
             Block::Heading(1) => 2.0 * Self::BASE,
             Block::Heading(2) => 1.6 * Self::BASE,
@@ -181,7 +181,7 @@ impl Theme {
             _ => Self::BASE,
         }
     }
-    const QUOTE_INDENT: f32 = 16.;
+    pub(crate) const QUOTE_INDENT: f32 = 16.;
 }
 
 /// A rendered picture is reused while the block's kind, source and the column width stay the same.
@@ -288,6 +288,7 @@ impl Editor {
             .retain(|(kind, source, _), _| blocks.iter().any(|b| b.kind == *kind && b.source == *source));
         self.dirty = true;
         self.goal_x = None;
+        cx.emit(EditorEvent::Changed);
         window.notify_text_input_changed(&self.focus_handle);
         cx.notify();
     }
@@ -403,14 +404,29 @@ impl Editor {
         self.doc.redo();
         self.changed(w, cx);
     }
+    /// A note opened from a file saves to it; any other note asks its owner (`EditorEvent::Save`).
     fn save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(path) = &self.path {
-            match std::fs::write(path, &self.doc.text) {
-                Ok(()) => self.dirty = false,
-                Err(e) => eprintln!("save failed: {e}"),
+        match &self.path {
+            Some(path) => {
+                match std::fs::write(path, &self.doc.text) {
+                    Ok(()) => self.dirty = false,
+                    Err(e) => eprintln!("save failed: {e}"),
+                }
+                cx.notify();
             }
-            cx.notify();
+            None => cx.emit(EditorEvent::Save),
         }
+    }
+
+    /// Whether the text changed since it was opened or last saved.
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+
+    /// Call after the owner saved the text.
+    pub fn mark_saved(&mut self, cx: &mut Context<Self>) {
+        self.dirty = false;
+        cx.notify();
     }
 
     // Completions.
@@ -575,6 +591,17 @@ impl Editor {
     }
 }
 
+/// What an editor tells its owner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorEvent {
+    /// The text changed.
+    Changed,
+    /// Save was pressed in an editor with no file of its own.
+    Save,
+}
+
+impl gpui::EventEmitter<EditorEvent> for Editor {}
+
 impl Focusable for Editor {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
@@ -583,7 +610,10 @@ impl Focusable for Editor {
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        window.set_window_title(&self.title());
+        // A lone editor names its window; in the workbench the workbench does.
+        if self.path.is_some() {
+            window.set_window_title(&self.title());
+        }
         div()
             .id("editor")
             .key_context("Editor")

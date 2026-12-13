@@ -103,6 +103,13 @@ unit tests under them often test one way of building it.
 
 ## Known differences
 
+- **`app` (first outline)**
+  - `cargo run -- <folder>` opens the workbench over a Local Vault folder: sidebar tree, tabs,
+    editor and status line. Settings, workspaces and the vault switcher are not wired yet.
+  - Notes save on Save and when their tab closes. HackDesk's autosave, drafts and the prompt for
+    a note changed on disk are not ported yet: such a save is refused and the tab stays open.
+  - The folder is read on the main thread, and is not watched for changes yet.
+
 Places where a ported crate does not do exactly what HackDesk does, and why.
 
 - **`vault`**
