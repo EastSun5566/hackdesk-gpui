@@ -1,0 +1,19 @@
+[package]
+name = "hackdesk-hackmd"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+futures = "0.3"
+futures-timer = "3"
+httpdate = "1"
+# The crypto ureq uses for TLS.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+# `platform-verifier` trusts the system's certificates, so company CAs and proxies work.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip"] }
+url = "2"
+uuid.workspace = true
