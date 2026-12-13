@@ -842,9 +842,9 @@ editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,"ge
 editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > adds nothing where a blank line already separates the panel,todo,
 editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > spaces blockquotes and alerts from touching lines,todo,
 editor-preview,unit,src/components/hackmd-live-preview/block-spacing.test.ts,getPanelSpacerPositions > leaves fences inside a container alone,todo,
-editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > labels fences by language and finds their closing line,todo,
-editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,"getCodeFences > numbers lines like HackMD, continuing =+ from the previous numbered fence",todo,
-editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > gives each line its role in the panel,todo,
+editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > labels fences by language and finds their closing line,done,crates/markdown/src/code/tests.rs::labels_fences_by_language_and_finds_their_closing_line
+editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,"getCodeFences > numbers lines like HackMD, continuing =+ from the previous numbered fence",done,crates/markdown/src/code/tests.rs::numbers_lines_like_hackmd_continuing_from_the_previous_numbered_fence
+editor-preview,unit,src/components/hackmd-live-preview/code-fences.test.ts,getCodeFences > gives each line its role in the panel,done,crates/markdown/src/code/tests.rs::gives_each_line_its_role_in_the_panel
 editor-preview,unit,src/components/hackmd-live-preview/diagram-style-scope.test.ts,scopeDiagramCss > scopes every selector to the diagram root and drops remote imports,todo,
 editor-preview,unit,src/components/hackmd-live-preview/diagram-style-scope.test.ts,scopeDiagramCss > drops a stylesheet it cannot scope safely,todo,
 editor-preview,unit,src/components/hackmd-live-preview/diagram-style-scope.test.ts,scopeDiagramStyles > gives each diagram its own scope,todo,
@@ -862,9 +862,9 @@ editor-input,unit,src/components/hackmd-live-preview/emphasis-pairs.test.ts,"emp
 editor-input,unit,src/components/hackmd-live-preview/emphasis-pairs.test.ts,emphasis pairs > still pairs * and _ around a word,todo,
 editor-input,unit,src/components/hackmd-live-preview/emphasis-pairs.test.ts,"emphasis pairs > drops the closer for a spaced operator, in a quote and in a nested list",todo,
 editor-input,unit,src/components/hackmd-live-preview/emphasis-pairs.test.ts,emphasis pairs > leaves a space typed inside a bold pair or before more marks alone,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,parseCodeFenceInfo > separates the language from HackMD line-number and wrap options,todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,"resolveCodeLanguage > finds languages by name or alias, ignoring HackMD options",todo,
-editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,"resolveCodeLanguage > labels blocks with the registry name, or the fence text when unknown",todo,
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,parseCodeFenceInfo > separates the language from HackMD line-number and wrap options,done,crates/markdown/src/code/tests.rs::separates_the_language_from_line_number_and_wrap_options
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,"resolveCodeLanguage > finds languages by name or alias, ignoring HackMD options",done,crates/markdown/src/code/tests.rs::finds_languages_by_name_or_alias_ignoring_options
+editor-preview,unit,src/components/hackmd-live-preview/hackmd-code-languages.test.ts,"resolveCodeLanguage > labels blocks with the registry name, or the fence text when unknown",done,crates/markdown/src/code/tests.rs::labels_blocks_with_the_language_name_or_the_fence_text
 editor-input,unit,src/components/hackmd-live-preview/hackmd-completions/front-matter.test.ts,"front matter completions > lists keys at the start of a front matter line, then the values of a key that has them",todo,
 editor-input,unit,src/components/hackmd-live-preview/hackmd-completions/front-matter.test.ts,front matter completions > nests slide options and lists the built-in themes and transitions,todo,
 editor-input,unit,src/components/hackmd-live-preview/hackmd-completions/front-matter.test.ts,front matter completions > preserves trailing text when completing %s,todo,
@@ -984,12 +984,12 @@ editor-preview,unit,src/components/hackmd-live-preview/inline-html.test.ts,parse
 editor-preview,unit,src/components/hackmd-live-preview/inline-math.test.ts,findInlineMath > finds $…$ as inline math,done,crates/markdown/src/hfm/math.rs::dollar_pairs_are_inline_math
 editor-preview,unit,src/components/hackmd-live-preview/inline-math.test.ts,"findInlineMath > finds $$…$$ on one line as display math, not as $ around $…$",done,crates/markdown/src/hfm/math.rs::double_dollars_on_one_line_are_display_math
 editor-preview,unit,src/components/hackmd-live-preview/inline-math.test.ts,"findInlineMath > skips escaped, empty and spaced delimiters",done,crates/markdown/src/hfm/math.rs::escaped_empty_and_spaced_delimiters_are_skipped
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > renders repeated one markers as sequential display numbers,todo,
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > continues numbering from the first explicit offset,todo,
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > resets numbering after a blank line and tracks nested levels separately,todo,
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > resets numbering after ordinary text but preserves indented continuations,todo,
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > ignores bullets and task markers while tracking ordered levels,todo,
-editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,"bullet styles > cycle disc, circle, square by list depth like nested HTML lists",todo,
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > renders repeated one markers as sequential display numbers,done,crates/markdown/src/lists.rs::renders_repeated_one_markers_as_sequential_numbers
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > continues numbering from the first explicit offset,done,crates/markdown/src/lists.rs::continues_numbering_from_the_first_explicit_offset
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > resets numbering after a blank line and tracks nested levels separately,done,crates/markdown/src/lists.rs::resets_after_a_blank_line_and_tracks_nested_levels_separately
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > resets numbering after ordinary text but preserves indented continuations,done,crates/markdown/src/lists.rs::resets_after_ordinary_text_but_keeps_indented_continuations
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,ordered list marker previews > ignores bullets and task markers while tracking ordered levels,done,crates/markdown/src/lists.rs::ignores_bullets_and_task_markers_while_tracking_ordered_levels
+editor-preview,unit,src/components/hackmd-live-preview/list-markers.test.ts,"bullet styles > cycle disc, circle, square by list depth like nested HTML lists",done,crates/markdown/src/lists.rs::bullets_cycle_disc_circle_square_by_depth
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,"note embed cards > shows a card under each embed and preview line, keeping the source text",todo,
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,note embed cards > leaves embed lines inside code as text,todo,
 editor-preview,unit,src/components/hackmd-live-preview/note-embeds/extension.test.ts,note embed cards > follows edits to the document,todo,

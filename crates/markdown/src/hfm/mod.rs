@@ -23,6 +23,7 @@ pub use images::{
     parse_markdown_image,
 };
 pub use inline::{hidden_ranges, inline_marks};
+pub(crate) use line::FENCE_OPEN;
 pub use line::{LineDecorations, LineKind, line_decorations};
 pub use math::{InlineMath, find_inline_math};
 pub use tags::{MetadataTag, TagName, find_metadata_tags};

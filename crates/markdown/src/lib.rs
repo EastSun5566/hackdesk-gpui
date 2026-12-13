@@ -15,8 +15,10 @@
 //! The rule for inline syntax is simple: for a tag such as `**bold**` or `[text](url)`, everything
 //! between the tag's own range and the range of its children is syntax.
 
+pub mod code;
 pub mod display;
 pub mod hfm;
+pub mod lists;
 
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 use std::ops::Range;
