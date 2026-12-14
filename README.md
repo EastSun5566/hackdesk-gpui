@@ -12,7 +12,9 @@ other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk do
 ## Run
 
 ```sh
-cargo run -- path/to/note.md   # without a path: fixtures/sample.md
+cargo run                      # the workbench, over HackDesk's Local Vault folder
+cargo run -- path/to/folder    # the workbench, over this folder for this run
+cargo run -- path/to/note.md   # one note in an editor
 cargo run --example webview    # slides in the system web view (on Linux: X11 only)
 ```
 
@@ -20,6 +22,23 @@ Needs a recent stable Rust (GPUI tracks the latest). On Linux, install `libxkbco
 `libxkbcommon-x11-dev`, `libwayland-dev` and a Vulkan driver.
 
 Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z, S, Q.
+
+## Download a build
+
+The [Package workflow](.github/workflows/package.yml) builds a macOS app (Apple silicon and
+Intel) and a Linux binary on every push to `main`. Download them from the run's Artifacts in the
+Actions tab. A tag such as `v0.1.0` also attaches them to a GitHub release. To build the app on a
+Mac yourself, run `scripts/bundle-macos.sh`; it writes `dist/HackDesk Preview.app`.
+
+The app is called HackDesk Preview, so it sits next to HackDesk rather than replacing it. It is
+not signed with a Developer ID, so macOS blocks it after a download. To open it, either:
+
+- open it once, then choose Open Anyway in System Settings › Privacy & Security; or
+- remove the download mark: `xattr -dr com.apple.quarantine "/Applications/HackDesk Preview.app"`.
+
+It reads and saves HackDesk's settings file (`~/.hackdesk/settings.json`), but never its tokens.
+To keep HackDesk's settings apart, start it from a terminal with another folder:
+`HACKDESK_GPUI_HOME=/tmp/hd-try "/Applications/HackDesk Preview.app/Contents/MacOS/hackdesk-gpui"`.
 
 ## Test
 
