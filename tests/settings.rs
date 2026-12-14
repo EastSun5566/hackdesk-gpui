@@ -4,9 +4,9 @@ mod common;
 
 use common::{open_workbench_with, press, redraw};
 use gpui::{Focusable, HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::settings::{AppSettings, EditorMode, ThemeMode};
-use hackdesk_gpui::settings_dialog::{Page, SettingsDialog};
-use hackdesk_gpui::workbench::Workbench;
+use hackdesk_rs::settings::{AppSettings, EditorMode, ThemeMode};
+use hackdesk_rs::settings_dialog::{Page, SettingsDialog};
+use hackdesk_rs::workbench::Workbench;
 use std::fs;
 use std::path::Path;
 
@@ -21,7 +21,7 @@ fn folder(notes: &[&str]) -> tempfile::TempDir {
 }
 
 /// The settings as saved in `home`.
-fn saved(home: &Path) -> hackdesk_gpui::settings::SafeSettings {
+fn saved(home: &Path) -> hackdesk_rs::settings::SafeSettings {
     AppSettings::open(home).unwrap().saved().clone()
 }
 

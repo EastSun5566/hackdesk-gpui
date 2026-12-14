@@ -113,14 +113,14 @@ unit tests under them often test one way of building it.
     search. Recent notes, Note Finder, matched-letter highlights and most commands are not ported
     yet. The search box reads key presses, so it has no IME, cursor or selection yet.
   - `cargo run` reads HackDesk's own settings file (`~/.hackdesk/settings.json`; set
-    `HACKDESK_GPUI_HOME` to use another folder) and opens its Local Vault folder. The settings
+    `HACKDESK_RS_HOME` to use another folder) and opens its Local Vault folder. The settings
     dialog (Cmd-,) lists HackDesk's pages; General (window title), Editor (mode), Appearance
     (theme mode) and Vault (open, add, forget folders) work. Modes and themes are saved but not
     applied yet. Each change saves at once, as in HackDesk; the title saves on every key rather
     than after a pause. Tokens are not supported yet: the keyring reads as unavailable.
   - The Note Finder at the top of the sidebar (`/` from the sidebar, or Focus Note Finder) finds
     notes by title, folder and text, with HackDesk's ordering and snippets. The note index is
-    kept in `~/.hackdesk/cache/notes-gpui.sqlite`, not HackDesk's `notes.sqlite`, while this is a
+    kept in `~/.hackdesk/cache/notes-rs.sqlite`, not HackDesk's `notes.sqlite`, while this is a
     prototype. It searches on every key, on the main thread, where HackDesk waits 150 ms and asks
     its main process. The finder's filters, sort modes, folder scope and batched list are not
     ported yet.

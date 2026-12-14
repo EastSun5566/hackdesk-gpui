@@ -1,16 +1,16 @@
-//! hackdesk-gpui: a minimal raw-Markdown live preview editor on GPUI.
+//! hackdesk-rs: an experimental native port of HackDesk on GPUI.
 //!
 //! `cargo run` opens the workbench over the Local Vault folder HackDesk's settings open
 //! (`~/.hackdesk/settings.json`, shared with HackDesk). `cargo run -- path/to/folder` opens that
 //! folder instead, for this run only; `cargo run -- path/to/note.md` opens one note on its own.
-//! Set `HACKDESK_GPUI_HOME` to use the settings in another folder than your home folder.
+//! Set `HACKDESK_RS_HOME` to use the settings in another folder than your home folder.
 //! The modules are described in `lib.rs`.
 
 use gpui::{App, AppContext, Bounds, Focusable, KeyBinding, WindowBounds, WindowOptions, actions, px, size};
-use hackdesk_gpui::editor::*;
-use hackdesk_gpui::hackmd::Account;
-use hackdesk_gpui::workbench::{self, Workbench};
-use hackdesk_gpui::{palette, settings_dialog};
+use hackdesk_rs::editor::*;
+use hackdesk_rs::hackmd::Account;
+use hackdesk_rs::workbench::{self, Workbench};
+use hackdesk_rs::{palette, settings_dialog};
 use std::path::PathBuf;
 
 actions!(app, [Quit]);
@@ -23,7 +23,7 @@ macro_rules! secondary {
 
 fn main() {
     let path = std::env::args().nth(1).map(PathBuf::from);
-    let home = std::env::var_os("HACKDESK_GPUI_HOME")
+    let home = std::env::var_os("HACKDESK_RS_HOME")
         .map(PathBuf::from)
         .or_else(std::env::home_dir)
         .expect("a home folder");
@@ -33,7 +33,7 @@ fn main() {
         workbench::bind_keys(cx);
         palette::bind_keys(cx);
         settings_dialog::bind_keys(cx);
-        hackdesk_gpui::dialog::bind_keys(cx);
+        hackdesk_rs::dialog::bind_keys(cx);
         cx.bind_keys([KeyBinding::new(secondary!("q"), Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());
 

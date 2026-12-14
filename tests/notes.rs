@@ -4,7 +4,7 @@ mod common;
 
 use common::{open_workbench, press, redraw};
 use gpui::{HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::workbench::Workbench;
+use hackdesk_rs::workbench::Workbench;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

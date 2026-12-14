@@ -1,4 +1,4 @@
-//! hackdesk-gpui: an experimental native port of HackDesk on GPUI.
+//! hackdesk-rs: an experimental native port of HackDesk on GPUI.
 //!
 //! The logic lives in workspace crates, re-exported here under their prototype names:
 //! - `document` (`hackdesk-document`): the source text, selection and undo. No GUI.

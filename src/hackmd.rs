@@ -37,7 +37,7 @@ impl TokenOrigin {
 /// hackmd-cli's token in `home`.
 ///
 /// ```
-/// use hackdesk_gpui::hackmd::{find_token, TokenOrigin};
+/// use hackdesk_rs::hackmd::{find_token, TokenOrigin};
 /// let home = std::env::temp_dir().join("no-such-home");
 /// assert_eq!(find_token(&home, Some(" abc ")), Some(("abc".into(), TokenOrigin::Env)));
 /// assert_eq!(find_token(&home, Some("  ")), None);

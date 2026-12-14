@@ -1,8 +1,8 @@
 //! A headless GPUI app with real text shaping and, where available, a GPU renderer.
 
 use gpui::{AppContext, Focusable, HeadlessAppContext, WindowHandle, px, size};
-use hackdesk_gpui::editor::{Editor, bind_keys};
-use hackdesk_gpui::workbench::{self, Workbench};
+use hackdesk_rs::editor::{Editor, bind_keys};
+use hackdesk_rs::workbench::{self, Workbench};
 use std::sync::Arc;
 
 pub fn text_system() -> Arc<dyn gpui::PlatformTextSystem> {
@@ -73,9 +73,9 @@ pub fn open_workbench_with(
     cx.update(|app| {
         bind_keys(app);
         workbench::bind_keys(app);
-        hackdesk_gpui::palette::bind_keys(app);
-        hackdesk_gpui::settings_dialog::bind_keys(app);
-        hackdesk_gpui::dialog::bind_keys(app);
+        hackdesk_rs::palette::bind_keys(app);
+        hackdesk_rs::settings_dialog::bind_keys(app);
+        hackdesk_rs::dialog::bind_keys(app);
     });
     let (home, folder) = (home.to_path_buf(), folder.map(|f| f.to_path_buf()));
     let window = cx

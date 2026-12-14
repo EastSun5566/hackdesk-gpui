@@ -53,7 +53,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           mkdir -p dist
-          tar -czf "dist/HackDesk-Preview-$version-linux-x86_64.tar.gz" -C target/release hackdesk-gpui
+          tar -czf "dist/HackDesk-Preview-$version-linux-x86_64.tar.gz" -C target/release hackdesk-rs
       - uses: actions/upload-artifact@v4
         with:
           name: linux

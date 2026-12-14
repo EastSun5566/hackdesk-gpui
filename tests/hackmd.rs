@@ -5,9 +5,9 @@ mod common;
 use common::{open_workbench, press, redraw};
 use futures::channel::oneshot;
 use gpui::{HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::hackmd::{Account, Method, Request, Response, TokenOrigin, Transport, Workspace};
-use hackdesk_gpui::palette::Mode;
-use hackdesk_gpui::workbench::{CHANGED_ON_HACKMD, LOCAL_ONLY, Workbench};
+use hackdesk_rs::hackmd::{Account, Method, Request, Response, TokenOrigin, Transport, Workspace};
+use hackdesk_rs::palette::Mode;
+use hackdesk_rs::workbench::{CHANGED_ON_HACKMD, LOCAL_ONLY, Workbench};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
@@ -342,7 +342,7 @@ fn hackmd_screenshots() {
     update(&mut cx, window, |w, window, cx| w.open_settings(window, cx));
     cx.update(|app| {
         let dialog = window.read(app).unwrap().settings_dialog().unwrap().clone();
-        dialog.update(app, |d, cx| d.show(hackdesk_gpui::settings_dialog::Page::Hackmd, cx));
+        dialog.update(app, |d, cx| d.show(hackdesk_rs::settings_dialog::Page::Hackmd, cx));
     });
     redraw(&mut cx, window);
     shoot(&mut cx, "settings-hackmd");

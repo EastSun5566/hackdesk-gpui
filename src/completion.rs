@@ -7,8 +7,8 @@
 //! - Up and Down move the pick, Enter applies it, Escape closes the menu.
 //!
 //! ```
-//! use hackdesk_gpui::completion::Menu;
-//! use hackdesk_gpui::document::completions::NoHost;
+//! use hackdesk_rs::completion::Menu;
+//! use hackdesk_rs::document::completions::NoHost;
 //! let menu = Menu::open(":::wa", 5, false, &NoHost).unwrap();
 //! assert_eq!(menu.chosen().completion.label, "warning");
 //! ```

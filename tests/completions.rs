@@ -4,8 +4,8 @@ mod common;
 
 use common::{open, press};
 use gpui::{HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::document::completions::{Host, NoteCandidate};
-use hackdesk_gpui::editor::Editor;
+use hackdesk_rs::document::completions::{Host, NoteCandidate};
+use hackdesk_rs::editor::Editor;
 
 /// The menu's labels and the picked index, or `None` when it is closed.
 fn menu(cx: &mut HeadlessAppContext, window: WindowHandle<Editor>) -> Option<(Vec<String>, usize)> {

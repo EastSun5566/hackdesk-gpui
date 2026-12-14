@@ -57,7 +57,7 @@ pub fn results(
 /// A snippet as text to draw, and the ranges of it that matched.
 ///
 /// ```
-/// use hackdesk_gpui::finder::split_snippet;
+/// use hackdesk_rs::finder::split_snippet;
 /// let (text, matches) = split_snippet("a \u{1}plan\u{2} for");
 /// assert_eq!(text, "a plan for");
 /// assert_eq!(matches, [2..6]);

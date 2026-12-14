@@ -4,7 +4,7 @@ mod common;
 
 use common::{open_workbench, press, redraw};
 use gpui::{HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::workbench::Workbench;
+use hackdesk_rs::workbench::Workbench;
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -42,7 +42,7 @@ fn results(cx: &mut HeadlessAppContext, window: WindowHandle<Workbench>) -> Vec<
             .finder_results
             .iter()
             .map(|r| {
-                let snippet = r.snippet.as_deref().map(|s| hackdesk_gpui::finder::split_snippet(s).0);
+                let snippet = r.snippet.as_deref().map(|s| hackdesk_rs::finder::split_snippet(s).0);
                 format!("{}: {}", r.title, snippet.unwrap_or_default())
             })
             .collect()

@@ -2909,7 +2909,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "hackdesk-gpui"
+name = "hackdesk-hackmd"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "futures-timer",
+ "httpdate",
+ "rustls",
+ "serde",
+ "serde_json",
+ "ureq",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "hackdesk-markdown"
+version = "0.1.0"
+dependencies = [
+ "emojis",
+ "fancy-regex",
+ "pulldown-cmark",
+]
+
+[[package]]
+name = "hackdesk-rs"
 version = "0.1.0"
 dependencies = [
  "futures",
@@ -2933,30 +2957,6 @@ dependencies = [
  "tempfile",
  "trash",
  "wry",
-]
-
-[[package]]
-name = "hackdesk-hackmd"
-version = "0.1.0"
-dependencies = [
- "futures",
- "futures-timer",
- "httpdate",
- "rustls",
- "serde",
- "serde_json",
- "ureq",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "hackdesk-markdown"
-version = "0.1.0"
-dependencies = [
- "emojis",
- "fancy-regex",
- "pulldown-cmark",
 ]
 
 [[package]]

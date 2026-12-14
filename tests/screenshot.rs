@@ -111,7 +111,7 @@ fn settings_screenshot() {
     cx.update(|app| {
         let dialog = window.read(app).unwrap().settings_dialog().unwrap().clone();
         dialog.update(app, |d, cx| {
-            d.show(hackdesk_gpui::settings_dialog::Page::Vault, cx);
+            d.show(hackdesk_rs::settings_dialog::Page::Vault, cx);
             for path in &paths {
                 d.choose_folder(path, cx);
             }

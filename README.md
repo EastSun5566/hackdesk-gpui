@@ -1,4 +1,4 @@
-# hackdesk-gpui
+# hackdesk-rs
 
 An experimental port of [HackDesk](https://github.com/EastSun5566/hackdesk), the desktop app for
 HackMD, from Electron + React + CodeMirror to native Rust on
@@ -33,7 +33,7 @@ Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z
 ## Download a build
 
 Download the macOS app (Apple silicon and Intel) or the Linux binary from
-[Releases](https://github.com/EastSun5566/hackdesk-gpui/releases). The
+[Releases](https://github.com/EastSun5566/hackdesk-rs/releases). The
 [Package workflow](.github/workflows/package.yml) builds them when a release is published. To
 build the app on a Mac yourself, run `scripts/bundle-macos.sh`; it writes
 `dist/HackDesk Preview.app`.
@@ -46,7 +46,7 @@ not signed with a Developer ID, so macOS blocks it after a download. To open it,
 
 It reads and saves HackDesk's settings file (`~/.hackdesk/settings.json`), but never its tokens.
 To keep HackDesk's settings apart, start it from a terminal with another folder:
-`HACKDESK_GPUI_HOME=/tmp/hd-try "/Applications/HackDesk Preview.app/Contents/MacOS/hackdesk-gpui"`.
+`HACKDESK_RS_HOME=/tmp/hd-try "/Applications/HackDesk Preview.app/Contents/MacOS/hackdesk-rs"`.
 
 ## Test
 

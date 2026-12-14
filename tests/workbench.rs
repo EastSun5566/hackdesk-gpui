@@ -4,7 +4,7 @@ mod common;
 
 use common::{open_workbench, press, redraw};
 use gpui::{HeadlessAppContext, WindowHandle};
-use hackdesk_gpui::workbench::{RowKind, Workbench};
+use hackdesk_rs::workbench::{RowKind, Workbench};
 use std::fs;
 
 fn vault() -> tempfile::TempDir {

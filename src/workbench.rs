@@ -226,7 +226,7 @@ impl Workbench {
             reader.read_notes_for_index(snapshot, notes).map_err(|e| e.to_string())
         });
         Some(NoteIndex::new(NoteIndexOptions {
-            path: home.join(".hackdesk").join("cache").join("notes-gpui.sqlite"),
+            path: home.join(".hackdesk").join("cache").join("notes-rs.sqlite"),
             read_notes,
             keep_hackmd_notes: false,
             log: Arc::new(|message: &str| eprintln!("{message}")),
