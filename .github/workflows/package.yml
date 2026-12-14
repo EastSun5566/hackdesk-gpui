@@ -28,6 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Check that the app draws text
+        # Without GPUI's `font-kit` feature, macOS windows show no text at all.
+        run: cargo tree -e normal,features -i zed-font-kit | grep -q 'gpui_platform feature "font-kit"'
       - run: scripts/bundle-macos.sh --universal
       - uses: actions/upload-artifact@v4
         with:
