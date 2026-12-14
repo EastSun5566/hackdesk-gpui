@@ -144,3 +144,25 @@ fn finder_screenshot() {
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
     save(&image, "note-finder");
 }
+
+#[test]
+fn note_dialogs_screenshot() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Meeting notes.md"), "# Meeting notes\n\nShip the table grid.\n").unwrap();
+    let (mut cx, window) = common::open_workbench(dir.path());
+    cx.update(|app| {
+        window
+            .update(app, |w, window, cx| {
+                let id = w.snapshot().unwrap().notes[0].id.clone();
+                w.open_note(&id, window, cx);
+                w.ask_rename(window, cx);
+            })
+            .unwrap()
+    });
+    common::redraw(&mut cx, window);
+    save(&cx.capture_screenshot(window.into()).expect("headless renderer available"), "rename-note");
+    common::press(&mut cx, window, "escape");
+    cx.update(|app| window.update(app, |w, window, cx| w.ask_delete(window, cx)).unwrap());
+    common::redraw(&mut cx, window);
+    save(&cx.capture_screenshot(window.into()).expect("headless renderer available"), "delete-note");
+}

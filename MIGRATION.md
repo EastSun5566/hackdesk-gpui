@@ -124,6 +124,12 @@ unit tests under them often test one way of building it.
     prototype. It searches on every key, on the main thread, where HackDesk waits 150 ms and asks
     its main process. The finder's filters, sort modes, folder scope and batched list are not
     ported yet.
+  - Note actions: New Note (Cmd-N) makes "Untitled" in the open note's folder; Rename Note,
+    Move Note to Folder… and Delete Note act on the open note from the command palette. Rename
+    and move save the tab first and name its revision; delete asks, then uses the system trash.
+    HackDesk renames from the note's title field and starts a new note as an unsaved draft; here
+    rename uses a dialog and a new note is a file at once. The sidebar's context menu, drag and
+    drop, and folder actions are not ported yet.
 
 Places where a ported crate does not do exactly what HackDesk does, and why.
 

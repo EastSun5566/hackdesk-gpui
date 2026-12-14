@@ -6,6 +6,7 @@
 //!   match. Each group shows at most [`RESULT_LIMIT`] rows.
 //! - The command palette (Cmd-K, Cmd-Shift-P) lists the workbench's commands, ranked the same way
 //!   by label, description and keywords.
+//! - Move Note to Folder… lists the folders, Root first, to move the open note into.
 //! - Up and Down move the selection, Enter chooses it, Escape closes the palette. Escape in a
 //!   Quick Open opened from the command palette goes back to the commands.
 //!
@@ -40,6 +41,8 @@ pub const RESULT_LIMIT: usize = 8;
 pub enum Mode {
     QuickOpen,
     Commands,
+    /// The folders to move the open note into.
+    MoveTo,
 }
 
 /// A command the palette can run.
@@ -52,6 +55,10 @@ pub enum Command {
     PreviousTab,
     OpenSettings,
     FocusNoteFinder,
+    NewNote,
+    RenameNote,
+    MoveNote,
+    DeleteNote,
 }
 
 struct CommandInfo {
@@ -71,6 +78,34 @@ const COMMANDS: &[CommandInfo] = &[
         description: "Search notes and folders.",
         keywords: &["notes", "folders", "files", "search", "open"],
         shortcut: "⌘P",
+    },
+    CommandInfo {
+        command: Command::NewNote,
+        label: "New Note",
+        description: "Create a note in the current workspace or folder.",
+        keywords: &["create", "document"],
+        shortcut: "⌘N",
+    },
+    CommandInfo {
+        command: Command::RenameNote,
+        label: "Rename Note",
+        description: "Edit the title of the note in the active pane.",
+        keywords: &["title", "rename", "name"],
+        shortcut: "",
+    },
+    CommandInfo {
+        command: Command::MoveNote,
+        label: "Move Note to Folder…",
+        description: "Choose a folder for the selected note.",
+        keywords: &["move", "folder", "organize", "file"],
+        shortcut: "",
+    },
+    CommandInfo {
+        command: Command::DeleteNote,
+        label: "Delete Note",
+        description: "Delete the selected note.",
+        keywords: &["remove", "trash"],
+        shortcut: "",
     },
     CommandInfo {
         command: Command::Save,
@@ -124,6 +159,8 @@ pub enum Target {
     /// A folder, by relative path.
     Folder(String),
     Command(Command),
+    /// A folder to move the open note into, by relative path; `None` is the root.
+    MoveTo(Option<String>),
 }
 
 /// One row of the results.
@@ -142,7 +179,31 @@ pub fn results(mode: Mode, query: &str, snapshot: Option<&Snapshot>) -> Vec<Item
     match mode {
         Mode::QuickOpen => snapshot.map_or_else(Vec::new, |s| quick_open(s, query)),
         Mode::Commands => commands(query),
+        Mode::MoveTo => snapshot.map_or_else(Vec::new, |s| move_to(s, query)),
     }
+}
+
+/// The root, then every folder, ranked by name and path.
+fn move_to(snapshot: &Snapshot, query: &str) -> Vec<Item> {
+    let names = std::iter::once(("Root", ""))
+        .chain(snapshot.folders.iter().map(|f| (f.name.as_str(), f.relative_path.as_str())));
+    let names: Vec<_> = names.collect();
+    let search = FuzzySearch::new(
+        names.iter().map(|&(name, path)| SearchFields { primary: vec![name, path], secondary: Vec::new() }),
+    );
+    search
+        .search(query)
+        .into_iter()
+        .map(|i| {
+            let (name, path) = names[i];
+            Item {
+                group: "Move to",
+                title: name.into(),
+                meta: path.into(),
+                target: Target::MoveTo((i > 0).then(|| path.to_owned())),
+            }
+        })
+        .collect()
 }
 
 fn quick_open(snapshot: &Snapshot, query: &str) -> Vec<Item> {
@@ -207,6 +268,7 @@ fn placeholder(mode: Mode) -> &'static str {
     match mode {
         Mode::QuickOpen => "Search notes and folders…",
         Mode::Commands => "Search commands…",
+        Mode::MoveTo => "Move to folder…",
     }
 }
 
@@ -404,7 +466,8 @@ mod tests {
         assert_eq!(commands("")[0].group, "Commands");
         assert_eq!(titles("close"), ["Close Tab"]);
         assert_eq!(commands("close")[0].group, "Actions");
-        // "folders" is a keyword of Quick Open only.
-        assert_eq!(titles("folders"), ["Quick Open"]);
+        // A keyword match ranks first; looser matches in other commands follow.
+        assert_eq!(titles("folders")[0], "Quick Open");
+        assert_eq!(titles("preferences"), ["Open Settings"]);
     }
 }

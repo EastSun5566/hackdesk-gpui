@@ -10,12 +10,17 @@
 //! - The Note Finder at the top of the sidebar (`/` from the sidebar) finds notes by title, folder
 //!   and text (see [`crate::finder`]). The text is searched in the note index, which is updated
 //!   after each scan of the folder and each save.
+//! - Cmd-N makes a new note; the command palette also renames, moves and deletes the open note
+//!   (see [`notes`]).
 //! - Cmd-, opens the settings (see [`crate::settings_dialog`]). The folder shown is the Local Vault
 //!   folder the settings open, unless the app was started with a folder.
 //!
 //! Notes are read and saved through `VaultService`. A save names the revision the note was read
 //! at, so a file changed outside the app is not overwritten.
 
+mod notes;
+
+use crate::dialog::Dialog;
 use crate::editor::{Editor, EditorEvent, Theme};
 use crate::finder::{self, FinderResult};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
@@ -46,6 +51,7 @@ actions!(
         FinderPrevious,
         FinderOpen,
         FinderLeave,
+        NewNote,
     ]
 );
 
@@ -60,6 +66,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary("cmd-k", "ctrl-k"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-shift-p", "ctrl-shift-p"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-,", "ctrl-,"), OpenSettings, context),
+        KeyBinding::new(secondary("cmd-n", "ctrl-n"), NewNote, context),
         // Only from the sidebar, so `/` still types in a note, as in HackDesk.
         KeyBinding::new("/", FocusNoteFinder, Some("Sidebar")),
         KeyBinding::new("down", FinderNext, Some("NoteFinder")),
@@ -130,6 +137,9 @@ pub struct Workbench {
     text_matches: HashMap<String, String>,
     pub finder_results: Vec<FinderResult>,
     pub finder_selected: usize,
+    /// A rename or delete dialog, while it is open.
+    dialog: Option<(Entity<Dialog>, Subscription)>,
+    trash: notes::Trash,
 }
 
 impl Workbench {
@@ -168,6 +178,8 @@ impl Workbench {
             text_matches: HashMap::new(),
             finder_results: Vec::new(),
             finder_selected: 0,
+            dialog: None,
+            trash: notes::system_trash(),
         };
         workbench.root = workbench.update_folders();
         workbench.rescan(cx);
@@ -410,6 +422,11 @@ impl Workbench {
                 return;
             }
         }
+        self.remove_tab(index, window, cx);
+    }
+
+    /// Closes a tab without saving it.
+    fn remove_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.remove(index);
         self.active = match self.active {
             _ if self.tabs.is_empty() => None,
@@ -484,6 +501,15 @@ impl Workbench {
             Target::Command(Command::PreviousTab) => self.cycle(-1, window, cx),
             Target::Command(Command::OpenSettings) => self.open_settings(window, cx),
             Target::Command(Command::FocusNoteFinder) => self.focus_note_finder(&FocusNoteFinder, window, cx),
+            Target::Command(Command::NewNote) => self.new_note(window, cx),
+            Target::Command(Command::RenameNote) => self.ask_rename(window, cx),
+            Target::Command(Command::MoveNote) => self.ask_move(window, cx),
+            Target::Command(Command::DeleteNote) => self.ask_delete(window, cx),
+            Target::MoveTo(parent) => {
+                if let Some(id) = self.active_tab().map(|t| t.note_id.clone()) {
+                    self.move_note(&id, parent.as_deref(), window, cx);
+                }
+            }
         }
     }
 
@@ -505,6 +531,15 @@ impl Workbench {
             Some(tab) => format!("{}{}", if tab.editor.read(cx).is_dirty() { "• " } else { "" }, tab.title),
             None => self.settings.as_ref().map_or("HackDesk".into(), |s| s.saved().title.clone()),
         }
+    }
+
+    /// The open rename or delete dialog, if any.
+    pub fn dialog(&self) -> Option<&Entity<Dialog>> {
+        self.dialog.as_ref().map(|(d, _)| d)
+    }
+
+    fn new_note_action(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_note(window, cx);
     }
 
     /// The open settings dialog, if any.
@@ -853,6 +888,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::quick_open))
             .on_action(cx.listener(Self::command_palette))
             .on_action(cx.listener(Self::open_settings_action))
+            .on_action(cx.listener(Self::new_note_action))
             .relative()
             .size_full()
             .flex()
@@ -872,47 +908,51 @@ impl Render for Workbench {
                     .child(self.render_status(cx)),
             )
             .when_some(self.palette().cloned(), |d, palette| {
-                d.child(
-                    deferred(
-                        div()
-                            .absolute()
-                            .size_full()
-                            .flex()
-                            .justify_center()
-                            .items_start()
-                            .pt(px(80.))
-                            .bg(gpui::hsla(0., 0., 0., 0.12))
-                            .child(palette)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| this.close_palette(window, cx)),
-                            ),
-                    )
-                    .with_priority(1),
-                )
+                d.child(overlay(
+                    palette,
+                    true,
+                    cx.listener(|this, _, window, cx| this.close_palette(window, cx)),
+                ))
             })
             .when_some(self.settings_dialog().cloned(), |d, dialog| {
-                d.child(
-                    deferred(
-                        div()
-                            .absolute()
-                            .size_full()
-                            .flex()
-                            .justify_center()
-                            .items_center()
-                            .bg(gpui::hsla(0., 0., 0., 0.12))
-                            .child(dialog)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    this.settings_dialog = None;
-                                    this.focus_content(window, cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    )
-                    .with_priority(1),
-                )
+                d.child(overlay(
+                    dialog,
+                    false,
+                    cx.listener(|this, _, window, cx| {
+                        this.settings_dialog = None;
+                        this.focus_content(window, cx);
+                        cx.notify();
+                    }),
+                ))
+            })
+            .when_some(self.dialog().cloned(), |d, dialog| {
+                d.child(overlay(
+                    dialog,
+                    false,
+                    cx.listener(|this, _, window, cx| this.close_dialog(window, cx)),
+                ))
             })
     }
+}
+
+/// Shows `child` above the workbench, near the top or in the middle, over a dimmed backdrop.
+/// Clicking the backdrop runs `dismiss`.
+fn overlay(
+    child: impl IntoElement,
+    near_top: bool,
+    dismiss: impl Fn(&gpui::MouseDownEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    deferred(
+        div()
+            .absolute()
+            .size_full()
+            .flex()
+            .justify_center()
+            .when(near_top, |d| d.items_start().pt(px(80.)))
+            .when(!near_top, |d| d.items_center())
+            .bg(gpui::hsla(0., 0., 0., 0.12))
+            .child(child)
+            .on_mouse_down(MouseButton::Left, dismiss),
+    )
+    .with_priority(1)
 }

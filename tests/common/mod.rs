@@ -75,6 +75,7 @@ pub fn open_workbench_with(
         workbench::bind_keys(app);
         hackdesk_gpui::palette::bind_keys(app);
         hackdesk_gpui::settings_dialog::bind_keys(app);
+        hackdesk_gpui::dialog::bind_keys(app);
     });
     let (home, folder) = (home.to_path_buf(), folder.map(|f| f.to_path_buf()));
     let window = cx

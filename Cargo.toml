@@ -36,6 +36,8 @@ pele-rs = { git = "https://github.com/nexmoe/pele-rs", rev = "06674734b52c312756
 katex-native = { version = "0.1.1", features = ["raster"] }
 resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts"] }
 image = { version = "0.25", default-features = false }
+# The system trash, where deleted notes go, as in HackDesk.
+trash = "5"
 
 [dev-dependencies]
 tempfile.workspace = true

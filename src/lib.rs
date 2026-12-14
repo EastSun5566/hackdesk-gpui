@@ -11,6 +11,7 @@
 //!
 //! This crate adds the GPUI parts:
 //! - `completion`: the completion menu's state.
+//! - `dialog`: a small modal dialog that asks for text or a confirmation.
 //! - `editor`: the GPUI view and element that draw it all and take input.
 //! - `finder`: the Note Finder's results.
 //! - `palette`: Quick Open and the command palette.
@@ -27,6 +28,7 @@ pub use hackdesk_search as search;
 pub use hackdesk_vault as vault;
 
 pub mod completion;
+pub mod dialog;
 pub mod editor;
 pub mod finder;
 pub mod palette;

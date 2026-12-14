@@ -32,6 +32,7 @@ fn main() {
         workbench::bind_keys(cx);
         palette::bind_keys(cx);
         settings_dialog::bind_keys(cx);
+        hackdesk_gpui::dialog::bind_keys(cx);
         cx.bind_keys([KeyBinding::new(secondary!("q"), Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());
 
