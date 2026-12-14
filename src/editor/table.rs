@@ -5,9 +5,10 @@
 //! Columns start at their widest cell (at least 8rem, as HackDesk's CSS sets) and stretch or
 //! shrink in proportion to fill the width; cells wrap within their column.
 
-use super::{Theme, text_run};
+use super::text_run;
 use crate::display::DisplayLine;
 use crate::markdown::{Block, TableBlock, tables};
+use crate::theme::{ActiveTheme, Colors, Theme};
 use gpui::{
     App, BorderStyle, Bounds, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, WrappedLine,
     fill, point, px, quad, size,
@@ -51,13 +52,13 @@ pub(super) fn estimate_height(table: &TableBlock) -> Pixels {
     (line_height() + CELL_PADDING.y * 2.) * table.rows.len() as f32 + px(2.)
 }
 
-fn runs(display: &DisplayLine, header: bool) -> Vec<TextRun> {
+fn runs(display: &DisplayLine, header: bool, colors: &Colors) -> Vec<TextRun> {
     display
         .runs
         .iter()
         .map(|&(len, mut style)| {
             style.strong |= header;
-            text_run(style, Block::Paragraph, len)
+            text_run(style, Block::Paragraph, len, colors)
         })
         .collect()
 }
@@ -68,6 +69,7 @@ pub(super) fn lay_out(
     text: &str,
     origin: Point<Pixels>,
     width: Pixels,
+    colors: &Colors,
     window: &mut Window,
 ) -> Grid {
     let displays: Vec<Vec<DisplayLine>> = table
@@ -84,7 +86,7 @@ pub(super) fn lay_out(
             let line = window.text_system().shape_line(
                 SharedString::from(display.text.clone()),
                 font_size(),
-                &runs(display, r == 0),
+                &runs(display, r == 0, colors),
                 None,
             );
             natural[c] = natural[c].max(line.width() + CELL_PADDING.x * 2.);
@@ -109,7 +111,7 @@ pub(super) fn lay_out(
                 .shape_text(
                     SharedString::from(display.text.clone()),
                     font_size(),
-                    &runs(&display, r == 0),
+                    &runs(&display, r == 0, colors),
                     Some(wrap),
                     None,
                 )
@@ -153,8 +155,16 @@ impl Grid {
     }
 
     pub fn paint(&self, window: &mut Window, cx: &mut App) {
-        let border = Theme::quote_bar();
-        window.paint_quad(quad(self.bounds, RADIUS, Theme::background(), px(1.), border, BorderStyle::Solid));
+        let colors = cx.colors().clone();
+        let border = colors.border_default;
+        window.paint_quad(quad(
+            self.bounds,
+            RADIUS,
+            colors.background_default,
+            px(1.),
+            border,
+            BorderStyle::Solid,
+        ));
         // The header's fill, rounded at the frame's top corners.
         if let Some(header) = self.cells.first().and_then(|row| row.first()) {
             let top = Bounds::from_corners(
@@ -163,7 +173,7 @@ impl Grid {
             );
             let corners =
                 Corners { top_left: RADIUS - px(1.), top_right: RADIUS - px(1.), ..Corners::default() };
-            window.paint_quad(fill(top, Theme::code_background()).corner_radii(corners));
+            window.paint_quad(fill(top, colors.code_background).corner_radii(corners));
         }
         // Rules between rows and between columns.
         for row in self.cells.iter().take(self.cells.len().saturating_sub(1)) {
@@ -197,9 +207,9 @@ mod tests {
 
     #[test]
     fn header_cells_are_bold_and_body_cells_keep_their_styles() {
-        let header = runs(&tables::cell_line("Name"), true);
+        let header = runs(&tables::cell_line("Name"), true, &Colors::light());
         assert_eq!(header[0].font.weight, FontWeight::BOLD);
-        let body = runs(&tables::cell_line("a **b**"), false);
+        let body = runs(&tables::cell_line("a **b**"), false, &Colors::light());
         let weights: Vec<_> = body.iter().map(|r| r.font.weight).collect();
         assert_eq!(weights, [FontWeight::NORMAL, FontWeight::BOLD]);
     }

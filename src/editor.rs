@@ -22,13 +22,14 @@ use crate::document::completions::{self, Host, LocalTime};
 use crate::markdown::hfm::BlockKind;
 use crate::markdown::{self, Analysis, Block, RichKind};
 use crate::rich::{self, Picture};
+use crate::theme::{ActiveTheme, Colors, Theme};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
-    EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId, Hsla,
+    EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId,
     InspectorElementId, IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, Render, SharedString, StrikethroughStyle, Style, TextAlign, TextRun,
     UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, anchored, deferred, div, fill, font, point,
-    prelude::*, px, relative, rgb, size,
+    prelude::*, px, relative, size,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -106,82 +107,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-`", ShowCompletions, editor),
         KeyBinding::new("escape", CloseCompletions, editor),
     ]);
-}
-
-/// Colours and sizes in one place. Light mode only, for now.
-pub struct Theme;
-
-impl Theme {
-    pub(crate) const BASE: f32 = 16.;
-    pub(crate) fn text() -> Hsla {
-        rgb(0x24292f).into()
-    }
-    pub(crate) fn muted() -> Hsla {
-        rgb(0x8c959f).into()
-    }
-    pub(crate) fn accent() -> Hsla {
-        rgb(0x0969da).into()
-    }
-    pub(crate) fn background() -> Hsla {
-        rgb(0xffffff).into()
-    }
-    pub(crate) fn code_background() -> Hsla {
-        rgb(0xf3f4f6).into()
-    }
-    pub(crate) fn quote_bar() -> Hsla {
-        rgb(0xd0d7de).into()
-    }
-    pub(crate) fn error() -> Hsla {
-        rgb(0xcf222e).into()
-    }
-    pub(crate) fn selection() -> Hsla {
-        gpui::rgba(0x0969da33).into()
-    }
-    /// A container's fill, from HackDesk's light container tints.
-    pub(crate) fn container_tint(variant: &str) -> Hsla {
-        match variant {
-            "success" => rgb(0xd7f0de),
-            "warning" => rgb(0xf8ebcc),
-            "danger" => rgb(0xfce0e0),
-            "spoiler" => rgb(0xf3f4f6),
-            _ => rgb(0xe0defe),
-        }
-        .into()
-    }
-    /// An alert's edge, from HackDesk's light theme.
-    pub(crate) fn alert_bar(variant: &str) -> Hsla {
-        match variant {
-            "tip" => rgb(0x357520),
-            "warning" => rgb(0xb45309),
-            "caution" => rgb(0xdc2626),
-            _ => rgb(0x564dff),
-        }
-        .into()
-    }
-    /// `==mark==`, a highlighter yellow.
-    pub(crate) fn highlight() -> Hsla {
-        rgb(0xfff3a3).into()
-    }
-
-    pub(crate) fn sans() -> &'static str {
-        if cfg!(target_os = "macos") { ".SystemUIFont" } else { "Inter" }
-    }
-    pub(crate) fn mono() -> &'static str {
-        if cfg!(target_os = "macos") { "Menlo" } else { "JetBrains Mono" }
-    }
-
-    /// Font size for a line's block. Headings get bigger.
-    pub(crate) fn font_size(block: Block) -> f32 {
-        match block {
-            Block::Heading(1) => 2.0 * Self::BASE,
-            Block::Heading(2) => 1.6 * Self::BASE,
-            Block::Heading(3) => 1.3 * Self::BASE,
-            Block::Heading(4) => 1.1 * Self::BASE,
-            Block::Code | Block::Fence => 0.875 * Self::BASE,
-            _ => Self::BASE,
-        }
-    }
-    pub(crate) const QUOTE_INDENT: f32 = 16.;
 }
 
 /// A rendered picture is reused while the block's kind, source and the column width stay the same.
@@ -463,6 +388,7 @@ impl Editor {
     /// The menu, hung under the start of the word it completes. It shows a window of rows around
     /// the pick.
     fn render_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let colors = cx.colors().clone();
         const ROWS: usize = 8;
         let menu = self.menu.as_ref()?;
         let (caret, row_height) = self.caret_position(menu.anchor())?;
@@ -477,9 +403,9 @@ impl Editor {
                 .px(px(8.))
                 .py(px(2.))
                 .rounded(px(4.))
-                .when(i == menu.selected, |row| row.bg(Theme::selection()))
+                .when(i == menu.selected, |row| row.bg(colors.selection_background))
                 .child(SharedString::from(c.display_label.clone().unwrap_or_else(|| c.label.clone())))
-                .child(div().text_color(Theme::muted()).child(SharedString::from(c.detail.clone())))
+                .child(div().text_color(colors.text_subtle).child(SharedString::from(c.detail.clone())))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |editor, _, w, cx| {
@@ -496,14 +422,14 @@ impl Editor {
                     .min_w(px(200.))
                     .max_w(px(420.))
                     .p(px(4.))
-                    .bg(Theme::background())
+                    .bg(colors.background_default)
                     .border_1()
-                    .border_color(Theme::quote_bar())
+                    .border_color(colors.border_default)
                     .rounded(px(6.))
                     .shadow_md()
                     .font_family(Theme::sans())
                     .text_size(px(14.))
-                    .text_color(Theme::text())
+                    .text_color(colors.text_default)
                     .cursor(CursorStyle::Arrow)
                     .children(rows),
             ),
@@ -610,6 +536,7 @@ impl Focusable for Editor {
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = cx.colors().clone();
         // A lone editor names its window; in the workbench the workbench does.
         if self.path.is_some() {
             window.set_window_title(&self.title());
@@ -620,7 +547,7 @@ impl Render for Editor {
             .track_focus(&self.focus_handle)
             .size_full()
             .overflow_y_scroll()
-            .bg(Theme::background())
+            .bg(colors.background_default)
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
@@ -889,6 +816,7 @@ fn lay_out(
     origin: Point<Pixels>,
     width: Pixels,
     visible: Range<Pixels>,
+    colors: &Colors,
     window: &mut Window,
 ) -> Vec<LaidLine> {
     let mut heights = editor.heights.borrow_mut();
@@ -933,7 +861,7 @@ fn lay_out(
                 let key = Heights::key(source, info, false);
                 let estimate = heights.by_key.get(&key).copied().unwrap_or_else(|| table::estimate_height(t));
                 let grid = (top + estimate > visible.start && top < visible.end)
-                    .then(|| table::lay_out(t, text, point(origin.x, top), width, window));
+                    .then(|| table::lay_out(t, text, point(origin.x, top), width, colors, window));
                 let height = grid.as_ref().map_or(estimate, |g| g.bounds.size.height);
                 heights.by_key.insert(key, height);
                 Widget {
@@ -1025,7 +953,7 @@ fn lay_out(
         } else {
             None
         };
-        let runs = text_runs(&display, info.block, marked);
+        let runs = text_runs(&display, info.block, marked, colors);
         let shaped = window
             .text_system()
             .shape_text(
@@ -1063,7 +991,12 @@ fn lay_out(
 
 /// GPUI text runs for a display line. `marked` (the IME composition, in display offsets on the
 /// active line) is underlined.
-fn text_runs(display: &DisplayLine, block: Block, marked: Option<Range<usize>>) -> Vec<TextRun> {
+fn text_runs(
+    display: &DisplayLine,
+    block: Block,
+    marked: Option<Range<usize>>,
+    colors: &Colors,
+) -> Vec<TextRun> {
     let mut runs = Vec::new();
     let mut at = 0;
     for &(len, style) in &display.runs {
@@ -1074,10 +1007,10 @@ fn text_runs(display: &DisplayLine, block: Block, marked: Option<Range<usize>>) 
         }
         cuts.sort_unstable();
         for pair in cuts.windows(2) {
-            let mut run = text_run(style, block, pair[1] - pair[0]);
+            let mut run = text_run(style, block, pair[1] - pair[0], colors);
             if marked.as_ref().is_some_and(|m| m.start <= pair[0] && pair[1] <= m.end) {
                 run.underline =
-                    Some(UnderlineStyle { thickness: px(1.), color: Some(Theme::text()), wavy: false });
+                    Some(UnderlineStyle { thickness: px(1.), color: Some(colors.text_default), wavy: false });
             }
             runs.push(run);
         }
@@ -1086,7 +1019,7 @@ fn text_runs(display: &DisplayLine, block: Block, marked: Option<Range<usize>>) 
     runs
 }
 
-fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
+fn text_run(style: RunStyle, block: Block, len: usize, colors: &Colors) -> TextRun {
     let code = style.code || matches!(block, Block::Code | Block::Fence);
     let mut f: Font = font(if code { Theme::mono() } else { Theme::sans() });
     if code {
@@ -1101,33 +1034,37 @@ fn text_run(style: RunStyle, block: Block, len: usize) -> TextRun {
     }
     let color = if style.spoiler {
         // Text and background alike: blacked out.
-        Theme::text()
+        colors.text_default
     } else if style.syntax || style.muted || block == Block::Fence {
-        Theme::muted()
+        colors.text_subtle
     } else if style.link || style.marker {
-        Theme::accent()
+        colors.primary_default
     } else {
-        Theme::text()
+        colors.text_default
     };
     TextRun {
         len,
         font: f,
         color,
         background_color: if style.spoiler {
-            Some(Theme::text())
+            Some(colors.text_default)
         } else if style.highlight {
-            Some(Theme::highlight())
+            Some(colors.highlight)
         } else {
-            (style.code && block != Block::Code).then(Theme::code_background)
+            (style.code && block != Block::Code).then_some(colors.code_background)
         },
         underline: (style.link || style.underline).then(|| UnderlineStyle {
             thickness: px(1.),
-            color: Some(if style.link || style.marker { Theme::accent() } else { Theme::text() }),
+            color: Some(if style.link || style.marker {
+                colors.primary_default
+            } else {
+                colors.text_default
+            }),
             wavy: false,
         }),
         strikethrough: style
             .strikethrough
-            .then(|| StrikethroughStyle { thickness: px(1.), color: Some(Theme::text()) }),
+            .then(|| StrikethroughStyle { thickness: px(1.), color: Some(colors.text_default) }),
     }
 }
 
@@ -1166,7 +1103,8 @@ impl Element for EditorElement {
                 _ => px(800.),
             });
             // Nothing is in view yet: this only needs the total height.
-            let lines = lay_out(editor.read(cx), Point::default(), width, px(0.)..px(0.), window);
+            let colors = cx.colors().clone();
+            let lines = lay_out(editor.read(cx), Point::default(), width, px(0.)..px(0.), &colors, window);
             let height = lines.last().map_or(px(0.), LaidLine::bottom);
             size(width, height)
         });
@@ -1184,7 +1122,8 @@ impl Element for EditorElement {
     ) -> Rc<Layout> {
         let view = window.content_mask().bounds;
         let visible = view.top()..view.bottom();
-        let lines = lay_out(self.editor.read(cx), bounds.origin, bounds.size.width, visible, window);
+        let colors = cx.colors().clone();
+        let lines = lay_out(self.editor.read(cx), bounds.origin, bounds.size.width, visible, &colors, window);
         Rc::new(Layout { bounds, lines })
     }
 
@@ -1198,6 +1137,7 @@ impl Element for EditorElement {
         window: &mut Window,
         cx: &mut App,
     ) {
+        let colors = cx.colors().clone();
         let editor = self.editor.read(cx);
         let focus = editor.focus_handle.clone();
         let selection = editor.doc.selection.clone();
@@ -1214,7 +1154,7 @@ impl Element for EditorElement {
             let info = line.display.info;
             let row = Bounds::new(point(bounds.left(), line.origin.y), size(bounds.size.width, line.height));
             if matches!(info.block, Block::Code | Block::Fence) {
-                window.paint_quad(fill(row.extend_x(px(8.)), Theme::code_background()));
+                window.paint_quad(fill(row.extend_x(px(8.)), colors.code_background));
             }
             let panel = info.panel;
             if let Some(p) = panel.filter(|p| p.kind == BlockKind::Container) {
@@ -1232,17 +1172,15 @@ impl Element for EditorElement {
                     bottom_right: if last { r } else { px(0.) },
                 };
                 window.paint_quad(
-                    fill(row.extend_x(px(12.)), Theme::container_tint(p.variant)).corner_radii(corners),
+                    fill(row.extend_x(px(12.)), colors.container(p.variant)).corner_radii(corners),
                 );
             }
             for depth in 0..info.quote_depth {
                 let x = bounds.left() + px(Theme::QUOTE_INDENT) * depth as f32;
                 // An alert's edge replaces its quote bar, as on hackmd.io.
                 let (width, color) = match panel {
-                    Some(p) if depth == 0 && p.kind == BlockKind::Alert => {
-                        (px(4.), Theme::alert_bar(p.variant))
-                    }
-                    _ => (px(3.), Theme::quote_bar()),
+                    Some(p) if depth == 0 && p.kind == BlockKind::Alert => (px(4.), colors.alert(p.variant)),
+                    _ => (px(3.), colors.border_default),
                 };
                 window
                     .paint_quad(fill(Bounds::new(point(x, line.origin.y), size(width, line.height)), color));
@@ -1264,7 +1202,7 @@ impl Element for EditorElement {
                     let x1 = if y == pb.y { right } else { bounds.right() };
                     window.paint_quad(fill(
                         Bounds::from_corners(point(x0, y), point(x1.max(x0 + px(4.)), y + lh)),
-                        Theme::selection(),
+                        colors.selection_background,
                     ));
                     y += lh;
                 }
@@ -1286,7 +1224,7 @@ impl Element for EditorElement {
         if focus.is_focused(window)
             && let Some((p, lh)) = layout.caret(cursor)
         {
-            window.paint_quad(fill(Bounds::new(p, size(px(2.), lh)), Theme::accent()));
+            window.paint_quad(fill(Bounds::new(p, size(px(2.), lh)), colors.primary_default));
         }
 
         let layout = layout.clone();
@@ -1296,6 +1234,7 @@ impl Element for EditorElement {
 
 /// Draw a rich block's picture, or its error message in red.
 fn paint_widget(widget: &Widget, window: &mut Window, cx: &mut App) {
+    let colors = cx.colors().clone();
     let picture = match &widget.kind {
         WidgetKind::Picture(picture) => picture,
         WidgetKind::Table(grid) => {
@@ -1312,7 +1251,10 @@ fn paint_widget(widget: &Widget, window: &mut Window, cx: &mut App) {
                 window.paint_image(widget.bounds, widget.bounds, corners, picture.image.clone(), 0, false);
         }
         Err(message) => {
-            let run = TextRun { color: Theme::error(), ..text_run(RunStyle::default(), Block::Paragraph, 0) };
+            let run = TextRun {
+                color: colors.destructive_default,
+                ..text_run(RunStyle::default(), Block::Paragraph, 0, &colors)
+            };
             let text = SharedString::from(format!("Cannot draw this block: {message}"));
             let run = TextRun { len: text.len(), ..run };
             let line = window.text_system().shape_line(text, px(Theme::BASE * 0.875), &[run], None);

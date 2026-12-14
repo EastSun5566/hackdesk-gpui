@@ -25,7 +25,7 @@ mod notes;
 pub use hackmd::{CHANGED_ON_HACKMD, LOCAL_ONLY};
 
 use crate::dialog::Dialog;
-use crate::editor::{Editor, EditorEvent, Theme};
+use crate::editor::{Editor, EditorEvent};
 use crate::finder::{self, FinderResult};
 use crate::hackmd::{Account, Note as HackmdNote, Team, User, Workspace};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
@@ -33,10 +33,12 @@ use crate::search::{NoteIndex, NoteIndexOptions, ReadNotes, Scope};
 use crate::settings::{AppSettings, Update};
 use crate::settings_dialog::{HackmdAccount, SettingsDialog, SettingsDialogEvent};
 use crate::text_field::{TextField, TextFieldEvent};
+use crate::theme::{ActiveTheme, Theme};
+use crate::ui;
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
     App, Context, CursorStyle, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
-    SharedString, StyledText, Subscription, Task, Window, actions, deferred, div, prelude::*, px, rgb,
+    SharedString, StyledText, Subscription, Task, Window, actions, div, prelude::*, px,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -728,15 +730,11 @@ impl Workbench {
                 RowKind::Note { .. } => "",
             };
             let kind = row.kind.clone();
-            div()
-                .id(("row", i))
+            ui::list_item(("row", i), selected, cx)
                 .flex()
                 .pl(px(12. + 14. * row.depth as f32 + if glyph.is_empty() { 14. } else { 0. }))
                 .pr(px(8.))
                 .py(px(3.))
-                .rounded(px(4.))
-                .when(selected, |d| d.bg(Theme::selection()))
-                .hover(|d| d.bg(rgb(0xeceef1)))
                 .child(SharedString::from(format!("{glyph}{}", row.label)))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -750,6 +748,7 @@ impl Workbench {
         let searching = !self.finder.read(cx).text().trim().is_empty();
         let list: Vec<gpui::AnyElement> =
             if searching { self.render_finder_results(&active_id, cx) } else { rows.collect() };
+        let colors = cx.colors().clone();
         div()
             .id("sidebar")
             .key_context("Sidebar")
@@ -764,15 +763,15 @@ impl Workbench {
             .w(px(260.))
             .h_full()
             .flex_none()
-            .bg(rgb(0xf6f7f9))
+            .bg(colors.background_muted)
             .border_r_1()
-            .border_color(Theme::quote_bar())
+            .border_color(colors.border_default)
             .p(px(8.))
             .gap(px(1.))
             .overflow_y_scroll()
-            .text_size(px(14.))
-            .text_color(Theme::text())
-            .child(div().px(px(8.)).py(px(6.)).text_color(Theme::muted()).child(SharedString::from(name)))
+            .text_size(px(Theme::UI_TEXT))
+            .text_color(colors.text_default)
+            .child(div().px(px(8.)).py(px(6.)).text_color(colors.text_subtle).child(SharedString::from(name)))
             .when(!hackmd, |d| {
                 d.child(
                     div()
@@ -785,20 +784,20 @@ impl Workbench {
                         .mb(px(6.))
                         .px(px(8.))
                         .py(px(5.))
-                        .rounded(px(6.))
-                        .bg(Theme::background())
+                        .rounded(px(Theme::RADIUS))
+                        .bg(colors.background_default)
                         .border_1()
-                        .border_color(Theme::quote_bar())
+                        .border_color(colors.border_default)
                         .child(self.finder.clone()),
                 )
             })
             .when(hackmd && self.hackmd_notes.is_empty(), |d| {
                 d.child(
-                    div().px(px(8.)).py(px(6.)).text_color(Theme::muted()).child(if self.loading.is_some() {
-                        "Loading notes…"
-                    } else {
-                        "No notes"
-                    }),
+                    div()
+                        .px(px(8.))
+                        .py(px(6.))
+                        .text_color(colors.text_subtle)
+                        .child(if self.loading.is_some() { "Loading notes…" } else { "No notes" }),
                 )
             })
             .children(list)
@@ -810,20 +809,14 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
         if self.finder_results.is_empty() {
-            return vec![
-                div()
-                    .px(px(8.))
-                    .py(px(6.))
-                    .text_color(Theme::muted())
-                    .child("No matching notes")
-                    .into_any_element(),
-            ];
+            return vec![ui::subtle("No matching notes", cx).px(px(8.)).py(px(6.)).into_any_element()];
         }
         let match_style = gpui::HighlightStyle {
-            color: Some(Theme::text()),
+            color: Some(cx.colors().text_default),
             font_weight: Some(gpui::FontWeight::BOLD),
             ..Default::default()
         };
+        let colors = cx.colors().clone();
         self.finder_results
             .iter()
             .enumerate()
@@ -832,21 +825,21 @@ impl Workbench {
                 let id = result.note_id.clone();
                 let snippet = result.snippet.as_deref().map(|snippet| {
                     let (text, matches) = finder::split_snippet(snippet);
-                    div().text_size(px(12.)).text_color(Theme::muted()).line_clamp(2).child(
-                        StyledText::new(text).with_highlights(matches.into_iter().map(|r| (r, match_style))),
-                    )
+                    div()
+                        .text_size(px(Theme::UI_TEXT_SMALL))
+                        .text_color(colors.text_subtle)
+                        .line_clamp(2)
+                        .child(
+                            StyledText::new(text)
+                                .with_highlights(matches.into_iter().map(|r| (r, match_style))),
+                        )
                 });
-                div()
-                    .id(("result", i))
+                ui::list_item(("result", i), current, cx)
                     .flex()
                     .flex_col()
                     .gap(px(2.))
-                    .px(px(8.))
                     .py(px(5.))
-                    .rounded(px(4.))
-                    .when(i == self.finder_selected, |d| d.bg(rgb(0xeceef1)))
-                    .when(current, |d| d.bg(Theme::selection()))
-                    .hover(|d| d.bg(rgb(0xeceef1)))
+                    .when(i == self.finder_selected && !current, |d| d.bg(colors.background_hover))
                     .child(
                         div()
                             .flex()
@@ -856,8 +849,8 @@ impl Workbench {
                             .child(
                                 div()
                                     .flex_none()
-                                    .text_size(px(12.))
-                                    .text_color(Theme::muted())
+                                    .text_size(px(Theme::UI_TEXT_SMALL))
+                                    .text_color(colors.text_subtle)
                                     .child(SharedString::from(result.folder.clone())),
                             ),
                     )
@@ -872,6 +865,7 @@ impl Workbench {
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = cx.colors().clone();
         let tabs = self.tabs.iter().enumerate().map(|(i, tab)| {
             let active = self.active == Some(i);
             let dirty = tab.editor.read(cx).is_dirty();
@@ -883,16 +877,16 @@ impl Workbench {
                 .px(px(12.))
                 .h_full()
                 .border_r_1()
-                .border_color(Theme::quote_bar())
-                .when(active, |d| d.bg(Theme::background()))
-                .when(!active, |d| d.text_color(Theme::muted()))
+                .border_color(colors.border_default)
+                .when(active, |d| d.bg(colors.background_default))
+                .when(!active, |d| d.text_color(colors.text_subtle))
                 .child(SharedString::from(format!("{}{}", if dirty { "• " } else { "" }, tab.title)))
                 .child(
                     div()
                         .id(("close", i))
                         .px(px(4.))
                         .rounded(px(3.))
-                        .hover(|d| d.bg(rgb(0xe3e5e8)))
+                        .hover(|d| d.bg(colors.element_hover))
                         .child("×")
                         .on_mouse_down(
                             MouseButton::Left,
@@ -912,11 +906,11 @@ impl Workbench {
             .flex()
             .flex_none()
             .h(px(36.))
-            .bg(rgb(0xf6f7f9))
+            .bg(colors.background_muted)
             .border_b_1()
-            .border_color(Theme::quote_bar())
+            .border_color(colors.border_default)
             .text_size(px(13.))
-            .text_color(Theme::text())
+            .text_color(colors.text_default)
             .overflow_x_scroll()
             .children(tabs)
     }
@@ -930,6 +924,7 @@ impl Workbench {
             }
             (None, None) => String::new(),
         };
+        let colors = cx.colors();
         div()
             .flex_none()
             .h(px(24.))
@@ -937,10 +932,10 @@ impl Workbench {
             .flex()
             .items_center()
             .border_t_1()
-            .border_color(Theme::quote_bar())
-            .bg(rgb(0xf6f7f9))
-            .text_size(px(12.))
-            .text_color(if self.status.is_some() { Theme::error() } else { Theme::muted() })
+            .border_color(colors.border_default)
+            .bg(colors.background_muted)
+            .text_size(px(Theme::UI_TEXT_SMALL))
+            .text_color(if self.status.is_some() { colors.destructive_default } else { colors.text_subtle })
             .child(SharedString::from(text))
     }
 }
@@ -961,7 +956,7 @@ impl Render for Workbench {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_color(Theme::muted())
+                .text_color(cx.colors().text_subtle)
                 .child(if self.root.is_some() || self.workspace.is_hackmd() {
                     "Open a note from the sidebar"
                 } else {
@@ -983,7 +978,7 @@ impl Render for Workbench {
             .relative()
             .size_full()
             .flex()
-            .bg(Theme::background())
+            .bg(cx.colors().background_default)
             .font_family(Theme::sans())
             .cursor(CursorStyle::Arrow)
             .child(self.render_sidebar(cx))
@@ -999,14 +994,15 @@ impl Render for Workbench {
                     .child(self.render_status(cx)),
             )
             .when_some(self.palette().cloned(), |d, palette| {
-                d.child(overlay(
+                d.child(ui::overlay(
                     palette,
                     true,
                     cx.listener(|this, _, window, cx| this.close_palette(window, cx)),
+                    cx,
                 ))
             })
             .when_some(self.settings_dialog().cloned(), |d, dialog| {
-                d.child(overlay(
+                d.child(ui::overlay(
                     dialog,
                     false,
                     cx.listener(|this, _, window, cx| {
@@ -1014,36 +1010,16 @@ impl Render for Workbench {
                         this.focus_content(window, cx);
                         cx.notify();
                     }),
+                    cx,
                 ))
             })
             .when_some(self.dialog().cloned(), |d, dialog| {
-                d.child(overlay(
+                d.child(ui::overlay(
                     dialog,
                     false,
                     cx.listener(|this, _, window, cx| this.close_dialog(window, cx)),
+                    cx,
                 ))
             })
     }
-}
-
-/// Shows `child` above the workbench, near the top or in the middle, over a dimmed backdrop.
-/// Clicking the backdrop runs `dismiss`.
-fn overlay(
-    child: impl IntoElement,
-    near_top: bool,
-    dismiss: impl Fn(&gpui::MouseDownEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    deferred(
-        div()
-            .absolute()
-            .size_full()
-            .flex()
-            .justify_center()
-            .when(near_top, |d| d.items_start().pt(px(80.)))
-            .when(!near_top, |d| d.items_center())
-            .bg(gpui::hsla(0., 0., 0., 0.12))
-            .child(child)
-            .on_mouse_down(MouseButton::Left, dismiss),
-    )
-    .with_priority(1)
 }

@@ -20,6 +20,8 @@
 //! - `settings`: HackDesk's settings file, through `hackdesk-settings`.
 //! - `settings_dialog`: the settings dialog.
 //! - `text_field`: a one-line text box.
+//! - `theme`: the colours (light for now), fonts and sizes every view draws with.
+//! - `ui`: buttons, inputs, list rows, panels and overlays, styled from the theme.
 //! - `workbench`: a window's sidebar, tabs and editors over a Local Vault folder or a HackMD
 //!   workspace.
 
@@ -39,4 +41,6 @@ pub mod rich;
 pub mod settings;
 pub mod settings_dialog;
 pub mod text_field;
+pub mod theme;
+pub mod ui;
 pub mod workbench;

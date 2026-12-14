@@ -4,7 +4,7 @@
 //! It has no IME, cursor movement or selection yet. Each change emits [`TextFieldEvent::Changed`];
 //! the keys a field leaves alone (Enter, Escape, arrows) go on to the view around it.
 
-use crate::editor::Theme;
+use crate::theme::ActiveTheme;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, MouseButton, Render,
     SharedString, Window, div, prelude::*, px,
@@ -77,8 +77,9 @@ impl Focusable for TextField {
 impl Render for TextField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus_handle.is_focused(window);
+        let caret = cx.colors().text_default;
         let content = if self.text.is_empty() {
-            div().text_color(Theme::muted()).child(self.placeholder.clone())
+            div().text_color(cx.colors().text_subtle).child(self.placeholder.clone())
         } else {
             div().child(SharedString::from(self.text.clone()))
         };
@@ -94,6 +95,6 @@ impl Render for TextField {
             .items_center()
             .min_w_0()
             .child(content)
-            .when(focused, |d| d.child(div().w(px(1.5)).h(px(18.)).bg(Theme::text())))
+            .when(focused, |d| d.child(div().w(px(1.5)).h(px(18.)).bg(caret)))
     }
 }

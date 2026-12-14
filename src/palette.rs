@@ -14,10 +14,11 @@
 //!
 //! The ranking ([`results`]) is plain data, so tests can check it without a window.
 
-use crate::editor::Theme;
 use crate::hackmd::Workspace;
 use crate::search::fuzzy::{FuzzySearch, SearchFields};
 use crate::text_field::{TextField, TextFieldEvent};
+use crate::theme::{ActiveTheme, Theme};
+use crate::ui;
 use crate::vault::Snapshot;
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
@@ -416,21 +417,19 @@ impl Palette {
 
     fn render_row(&self, index: usize, item: &Item, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = index == self.selected;
-        div()
-            .id(("result", index))
+        ui::list_item(("result", index), selected, cx)
             .flex()
             .justify_between()
             .gap(px(12.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(6.))
-            .when(selected, |d| d.bg(Theme::selection()))
+            .rounded(px(Theme::RADIUS))
             .child(div().truncate().child(SharedString::from(item.title.clone())))
             .child(
                 div()
                     .flex_none()
-                    .text_size(px(12.))
-                    .text_color(Theme::muted())
+                    .text_size(px(Theme::UI_TEXT_SMALL))
+                    .text_color(cx.colors().text_subtle)
                     .child(SharedString::from(item.meta.clone())),
             )
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.choose_at(index, cx)))
@@ -456,18 +455,18 @@ impl Render for Palette {
                         .px(px(10.))
                         .pt(px(6.))
                         .pb(px(2.))
-                        .text_size(px(12.))
-                        .text_color(Theme::muted())
+                        .text_size(px(Theme::UI_TEXT_SMALL))
+                        .text_color(cx.colors().text_subtle)
                         .child(group),
                 );
             }
             list = list.child(self.render_row(i, item, cx));
         }
         if self.items.is_empty() {
-            list = list.child(div().px(px(10.)).py(px(8.)).text_color(Theme::muted()).child("No results"));
+            list = list.child(ui::subtle("No results", cx).px(px(10.)).py(px(8.)));
         }
-        div()
-            .id("palette")
+        let border = cx.colors().border_default;
+        ui::panel("palette", cx)
             .key_context("Palette")
             .on_action(cx.listener(Self::select_previous))
             .on_action(cx.listener(Self::select_next))
@@ -478,23 +477,8 @@ impl Render for Palette {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .bg(Theme::background())
-            .border_1()
-            .border_color(Theme::quote_bar())
-            .rounded(px(10.))
-            .shadow_lg()
-            .text_size(px(14.))
-            .text_color(Theme::text())
-            .child(
-                div()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .border_b_1()
-                    .border_color(Theme::quote_bar())
-                    .child(self.field.clone()),
-            )
+            .child(div().px(px(16.)).py(px(12.)).border_b_1().border_color(border).child(self.field.clone()))
             .child(list)
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 }
 

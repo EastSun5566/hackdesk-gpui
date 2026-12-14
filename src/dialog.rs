@@ -4,11 +4,12 @@
 //! Enter runs the action and Escape cancels, as in HackDesk's dialogs. The dialog only reports
 //! the choice ([`DialogEvent`]); the workbench does the work.
 
-use crate::editor::Theme;
 use crate::text_field::TextField;
+use crate::theme::{ActiveTheme, Theme};
+use crate::ui::{self, ButtonKind};
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, Render,
-    SharedString, Window, actions, div, prelude::*, px, rgb,
+    SharedString, Window, actions, div, prelude::*, px,
 };
 
 actions!(dialog, [Confirm, Cancel]);
@@ -100,10 +101,6 @@ impl Dialog {
     }
 }
 
-fn button(id: &'static str, label: SharedString) -> gpui::Stateful<gpui::Div> {
-    div().id(id).px(px(12.)).py(px(5.)).rounded(px(6.)).border_1().text_size(px(13.)).child(label)
-}
-
 impl Focusable for Dialog {
     /// The text box's, if there is one, so typing goes to it.
     fn focus_handle(&self, cx: &App) -> FocusHandle {
@@ -116,20 +113,24 @@ impl Focusable for Dialog {
 
 impl Render for Dialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let action = button("dialog-action", self.action.clone())
-            .when(self.destructive, |b| {
-                b.bg(Theme::error()).border_color(Theme::error()).text_color(rgb(0xffffff))
-            })
-            .when(!self.destructive, |b| {
-                b.bg(Theme::text()).border_color(Theme::text()).text_color(rgb(0xffffff))
-            })
+        let kind = if self.destructive { ButtonKind::Danger } else { ButtonKind::Primary };
+        let action = ui::button("dialog-action", self.action.clone(), kind, cx)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.confirm_now(cx)));
-        let cancel = button("dialog-cancel", "Cancel".into())
-            .border_color(Theme::quote_bar())
-            .hover(|b| b.bg(rgb(0xeceef1)))
+        let cancel = ui::button("dialog-cancel", "Cancel", ButtonKind::Default, cx)
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Cancelled)));
-        div()
-            .id("dialog")
+        let detail = self.detail.clone().map(|detail| {
+            div()
+                .px(px(10.))
+                .py(px(8.))
+                .rounded(px(Theme::RADIUS))
+                .border_1()
+                .border_color(cx.colors().border_default)
+                .bg(cx.colors().background_muted)
+                .truncate()
+                .child(detail)
+        });
+        let field = self.field.clone().map(|field| ui::input(field, cx));
+        ui::panel("dialog", cx)
             .key_context("Dialog")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::on_confirm))
@@ -139,36 +140,10 @@ impl Render for Dialog {
             .flex_col()
             .gap(px(12.))
             .p(px(20.))
-            .bg(Theme::background())
-            .border_1()
-            .border_color(Theme::quote_bar())
-            .rounded(px(10.))
-            .shadow_lg()
-            .text_size(px(14.))
-            .text_color(Theme::text())
             .child(div().text_size(px(17.)).child(self.title.clone()))
-            .child(div().text_color(Theme::muted()).child(self.description.clone()))
-            .children(self.detail.clone().map(|detail| {
-                div()
-                    .px(px(10.))
-                    .py(px(8.))
-                    .rounded(px(6.))
-                    .border_1()
-                    .border_color(Theme::quote_bar())
-                    .bg(rgb(0xf6f7f9))
-                    .truncate()
-                    .child(detail)
-            }))
-            .children(self.field.clone().map(|field| {
-                div()
-                    .px(px(10.))
-                    .py(px(6.))
-                    .border_1()
-                    .border_color(Theme::quote_bar())
-                    .rounded(px(6.))
-                    .child(field)
-            }))
+            .child(ui::subtle(self.description.clone(), cx))
+            .children(detail)
+            .children(field)
             .child(div().flex().justify_end().gap(px(8.)).child(cancel).child(action))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 }
