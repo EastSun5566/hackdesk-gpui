@@ -36,17 +36,18 @@ impl std::fmt::Debug for Picture {
     }
 }
 
-/// Render `source` (the text inside the fence or `$$`). The error is a message to show the user.
-pub fn render(kind: Kind, source: &str, max_width: f32) -> Result<Picture, String> {
+/// Render `source` (the text inside the fence or `$$`), in light or `dark` colours. The error is
+/// a message to show the user.
+pub fn render(kind: Kind, source: &str, max_width: f32, dark: bool) -> Result<Picture, String> {
     match kind {
-        Kind::Mermaid => mermaid(source, max_width),
-        Kind::Math => math(source),
+        Kind::Mermaid => mermaid(source, max_width, dark),
+        Kind::Math => math(source, dark),
     }
 }
 
-fn mermaid(source: &str, max_width: f32) -> Result<Picture, String> {
+fn mermaid(source: &str, max_width: f32, dark: bool) -> Result<Picture, String> {
     let options = pele_rs::RenderOptions {
-        palette: Some(pele_rs::Palette::light()),
+        palette: Some(if dark { pele_rs::Palette::dark() } else { pele_rs::Palette::light() }),
         max_width: Some(f64::from(max_width)),
         ..Default::default()
     };
@@ -67,11 +68,16 @@ fn mermaid(source: &str, max_width: f32) -> Result<Picture, String> {
     Ok(Picture { image: to_render_image(pixmap.width(), pixmap.height(), rgba.collect()), width, height })
 }
 
-fn math(tex: &str) -> Result<Picture, String> {
+fn math(tex: &str, dark: bool) -> Result<Picture, String> {
     static CONTEXT: OnceLock<katex_native::katex::KatexContext> = OnceLock::new();
     let context = CONTEXT.get_or_init(Default::default);
     let layout = katex_native::layout(context, tex, true).map_err(|e| e.to_string())?;
-    let color = katex_native::Color { r: 0x24, g: 0x29, b: 0x2f, a: 0xff };
+    // The theme's text colour.
+    let color = if dark {
+        katex_native::Color { r: 0xd4, g: 0xd4, b: 0xd8, a: 0xff }
+    } else {
+        katex_native::Color { r: 0x24, g: 0x29, b: 0x2f, a: 0xff }
+    };
     let raster =
         katex_native::raster::rasterize(&layout, f64::from(MATH_PX * SCALE), color).ok_or("empty formula")?;
     let (width, height) = (raster.width as f32 / SCALE, raster.height as f32 / SCALE);
@@ -104,7 +110,8 @@ mod tests {
     #[test]
     fn mermaid_flowchart_renders() {
         let picture =
-            render(Kind::Mermaid, "graph LR\n  A[開始] --> B{OK?}\n  B -->|yes| C[Done]", 600.).unwrap();
+            render(Kind::Mermaid, "graph LR\n  A[開始] --> B{OK?}\n  B -->|yes| C[Done]", 600., false)
+                .unwrap();
         assert!(picture.width > 100. && picture.width <= 600., "{picture:?}");
         assert!(picture.height > 20.);
     }
@@ -112,18 +119,18 @@ mod tests {
     #[test]
     fn wide_diagrams_are_scaled_to_fit() {
         let wide = (0..20).map(|i| format!("N{i} --> N{}", i + 1)).collect::<Vec<_>>().join("\n");
-        let picture = render(Kind::Mermaid, &format!("graph LR\n{wide}"), 300.).unwrap();
+        let picture = render(Kind::Mermaid, &format!("graph LR\n{wide}"), 300., false).unwrap();
         assert!(picture.width <= 300.);
     }
 
     #[test]
     fn invalid_mermaid_is_an_error_message() {
-        assert!(render(Kind::Mermaid, "not a diagram", 600.).is_err());
+        assert!(render(Kind::Mermaid, "not a diagram", 600., false).is_err());
     }
 
     #[test]
     fn math_renders() {
-        let picture = render(Kind::Math, r"\int_0^1 x^2\,dx = \frac{1}{3}", 600.).unwrap();
+        let picture = render(Kind::Math, r"\int_0^1 x^2\,dx = \frac{1}{3}", 600., false).unwrap();
         assert!(picture.width > 50. && picture.height > 20., "{picture:?}");
     }
 }

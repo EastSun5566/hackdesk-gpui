@@ -115,8 +115,9 @@ unit tests under them often test one way of building it.
   - `cargo run` reads HackDesk's own settings file (`~/.hackdesk/settings.json`; set
     `HACKDESK_RS_HOME` to use another folder) and opens its Local Vault folder. The settings
     dialog (Cmd-,) lists HackDesk's pages; General (window title), Editor (mode), Appearance
-    (theme mode) and Vault (open, add, forget folders) work. Modes and themes are saved but not
-    applied yet. Each change saves at once, as in HackDesk; the title saves on every key rather
+    (theme mode) and Vault (open, add, forget folders) work. The theme mode switches between a
+    light and a dark palette (HackMD Neo's dark tokens; System follows the OS); presets, custom
+    colours and typography are not applied yet. Editor modes are saved but not applied yet. Each change saves at once, as in HackDesk; the title saves on every key rather
     than after a pause. Tokens are not supported yet: the keyring reads as unavailable.
   - The Note Finder at the top of the sidebar (`/` from the sidebar, or Focus Note Finder) finds
     notes by title, folder and text, with HackDesk's ordering and snippets. The note index is

@@ -6,6 +6,8 @@
 
 mod common;
 
+use hackdesk_rs::settings::ThemeMode;
+use hackdesk_rs::theme;
 use std::path::PathBuf;
 
 /// Render the sample with the cursor at the start of `cursor_at` and save it as `name`.png.
@@ -21,6 +23,10 @@ fn shoot_after_keys(name: &str, cursor_at: &str, keys: &'static str) {
 /// Like `shoot_after_keys`, with the sample from the first `start_at` on, for a part that would
 /// be out of view.
 fn shoot_part(name: &str, start_at: &str, cursor_at: &str, keys: &'static str) {
+    shoot_in(ThemeMode::Light, name, start_at, cursor_at, keys);
+}
+
+fn shoot_in(mode: ThemeMode, name: &str, start_at: &str, cursor_at: &str, keys: &'static str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(root.join("fixtures/sample.md")).unwrap();
     let text = &text[text.find(start_at).expect("start text is in the sample")..];
@@ -29,6 +35,8 @@ fn shoot_part(name: &str, start_at: &str, cursor_at: &str, keys: &'static str) {
     if !keys.is_empty() {
         common::press(&mut cx, window, keys);
     }
+    cx.update(|app| theme::apply(mode, app));
+    common::redraw(&mut cx, window);
 
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
     save(&image, name);
@@ -54,10 +62,20 @@ fn screenshots() {
     shoot("panels-in-container", "A container, tinted");
     shoot("table-in-source", "| **Tables**");
     shoot_after_keys("completion-menu", "A paragraph with", "enter enter up : : :");
+    shoot_in(ThemeMode::Dark, "code-and-math-dark", "### Code", "### Code", "down");
 }
 
 #[test]
 fn workbench_screenshot() {
+    workbench_shot(ThemeMode::System, "workbench");
+}
+
+#[test]
+fn workbench_dark_screenshot() {
+    workbench_shot(ThemeMode::Dark, "workbench-dark");
+}
+
+fn workbench_shot(mode: ThemeMode, name: &str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let temp = tempfile::tempdir().unwrap();
     // The sidebar shows the folder's name.
@@ -82,9 +100,10 @@ fn workbench_screenshot() {
             })
             .unwrap()
     });
+    cx.update(|app| theme::apply(mode, app));
     common::redraw(&mut cx, window);
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
-    save(&image, "workbench");
+    save(&image, name);
 }
 
 #[test]

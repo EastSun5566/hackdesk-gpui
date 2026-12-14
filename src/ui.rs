@@ -52,7 +52,7 @@ pub fn button(
         ButtonKind::Danger => base
             .bg(colors.destructive_default)
             .border_color(colors.destructive_default)
-            .text_color(colors.primary_solid_foreground),
+            .text_color(colors.destructive_foreground),
     }
 }
 

@@ -57,6 +57,7 @@ fn main() {
                         workbench.set_account(Account::connect(&home), cx);
                         workbench
                     });
+                    workbench.update(cx, |workbench, cx| workbench.follow_appearance(window, cx));
                     window.focus(&workbench.focus_handle(cx), cx);
                     workbench
                 })

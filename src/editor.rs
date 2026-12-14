@@ -110,7 +110,8 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 /// A rendered picture is reused while the block's kind, source and the column width stay the same.
-type PictureKey = (RichKind, String, u32);
+/// A picture's block kind, source, width and whether it is dark.
+type PictureKey = (RichKind, String, u32, bool);
 
 pub struct Editor {
     focus_handle: FocusHandle,
@@ -210,7 +211,7 @@ impl Editor {
         let blocks = &self.analysis.blocks;
         self.pictures
             .get_mut()
-            .retain(|(kind, source, _), _| blocks.iter().any(|b| b.kind == *kind && b.source == *source));
+            .retain(|(kind, source, _, _), _| blocks.iter().any(|b| b.kind == *kind && b.source == *source));
         self.dirty = true;
         self.goal_x = None;
         cx.emit(EditorEvent::Changed);
@@ -501,12 +502,12 @@ impl Editor {
     }
 
     /// The picture for a rich block, rendered on first use.
-    fn picture(&self, kind: RichKind, source: &str, width: Pixels) -> Result<Picture, String> {
-        let key = (kind, source.to_string(), f32::from(width) as u32);
+    fn picture(&self, kind: RichKind, source: &str, width: Pixels, dark: bool) -> Result<Picture, String> {
+        let key = (kind, source.to_string(), f32::from(width) as u32, dark);
         self.pictures
             .borrow_mut()
             .entry(key)
-            .or_insert_with(|| rich::render(kind, source, f32::from(width)))
+            .or_insert_with(|| rich::render(kind, source, f32::from(width), dark))
             .clone()
     }
 
@@ -888,7 +889,7 @@ fn lay_out(
         // A rich block shows its picture instead of its source unless the cursor is inside it.
         let hidden = block.is_some_and(|b| !b.lines.contains(&cursor_line));
         let widget = block.filter(|b| n + 1 == b.lines.end).map(|b| {
-            let picture = editor.picture(b.kind, &b.source, width);
+            let picture = editor.picture(b.kind, &b.source, width, colors.dark);
             let size = match &picture {
                 Ok(p) => size(px(p.width), px(p.height)),
                 Err(_) => size(width, px(Theme::BASE * 1.6)),
@@ -1032,9 +1033,11 @@ fn text_run(style: RunStyle, block: Block, len: usize, colors: &Colors) -> TextR
     if style.emphasis {
         f.style = FontStyle::Italic;
     }
+    // Spoiler text and its background alike: blacked out. Light text would make a glaring block
+    // on a dark page, so a dark page uses a dim grey.
+    let spoiler = if colors.dark { colors.border_default } else { colors.text_default };
     let color = if style.spoiler {
-        // Text and background alike: blacked out.
-        colors.text_default
+        spoiler
     } else if style.syntax || style.muted || block == Block::Fence {
         colors.text_subtle
     } else if style.link || style.marker {
@@ -1047,7 +1050,7 @@ fn text_run(style: RunStyle, block: Block, len: usize, colors: &Colors) -> TextR
         font: f,
         color,
         background_color: if style.spoiler {
-            Some(colors.text_default)
+            Some(spoiler)
         } else if style.highlight {
             Some(colors.highlight)
         } else {

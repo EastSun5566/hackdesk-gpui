@@ -30,10 +30,10 @@ use crate::finder::{self, FinderResult};
 use crate::hackmd::{Account, Note as HackmdNote, Team, User, Workspace};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
 use crate::search::{NoteIndex, NoteIndexOptions, ReadNotes, Scope};
-use crate::settings::{AppSettings, Update};
+use crate::settings::{AppSettings, ThemeMode, Update};
 use crate::settings_dialog::{HackmdAccount, SettingsDialog, SettingsDialogEvent};
 use crate::text_field::{TextField, TextFieldEvent};
-use crate::theme::{ActiveTheme, Theme};
+use crate::theme::{self, ActiveTheme, Theme};
 use crate::ui;
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
@@ -166,6 +166,8 @@ pub struct Workbench {
     hackmd_notes: Vec<HackmdNote>,
     /// Reading a HackMD workspace's notes, or a note.
     loading: Option<Task<()>>,
+    /// Watches the OS's light or dark appearance, for the System theme mode.
+    _appearance: Option<Subscription>,
 }
 
 impl Workbench {
@@ -213,7 +215,9 @@ impl Workbench {
             workspace: Workspace::Local,
             hackmd_notes: Vec::new(),
             loading: None,
+            _appearance: None,
         };
+        theme::apply(workbench.theme_mode(), cx);
         workbench.root = workbench.update_folders();
         workbench.rescan(cx);
         workbench
@@ -639,6 +643,17 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The settings' theme mode: System, Light or Dark.
+    fn theme_mode(&self) -> ThemeMode {
+        self.settings.as_ref().map(|s| s.saved().appearance.theme).unwrap_or_default()
+    }
+
+    /// Follows the OS's appearance in `window` while the theme mode is System.
+    pub fn follow_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self._appearance =
+            Some(cx.observe_window_appearance(window, |this, _, cx| theme::apply(this.theme_mode(), cx)));
+    }
+
     /// Saves a change from the settings dialog, and opens another folder if it chose one.
     fn apply(
         &mut self,
@@ -652,6 +667,7 @@ impl Workbench {
         match settings.update(update) {
             Ok(saved) => {
                 let saved = saved.clone();
+                theme::apply(saved.appearance.theme, cx);
                 dialog.update(cx, |dialog, cx| dialog.set_settings(saved, cx));
                 self.status = None;
             }

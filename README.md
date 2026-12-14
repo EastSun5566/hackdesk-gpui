@@ -12,10 +12,13 @@ other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk do
 
 ![Cursor in the first paragraph](docs/cursor-in-paragraph.png)
 
+![The workbench in the dark theme](docs/workbench-dark.png)
+
 **Status: an early preview, not ready for daily use.** It opens a Local Vault folder or a HackMD
 workspace, edits and saves notes, and has Quick Open, the command palette, full-text search, note
-actions and part of the settings. Autosave, watching files for outside changes, panes, dark mode
-and much more are not ported yet. [MIGRATION.md](MIGRATION.md) tracks every HackDesk test and the
+actions, part of the settings, and light and dark themes (Settings › Appearance; System follows
+the OS). Autosave, watching files for outside changes, panes, theme presets and much more are not
+ported yet. [MIGRATION.md](MIGRATION.md) tracks every HackDesk test and the
 known differences.
 
 ## Run

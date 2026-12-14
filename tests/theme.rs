@@ -2,7 +2,8 @@
 
 mod common;
 
-use gpui::{HeadlessAppContext, hsla};
+use gpui::{HeadlessAppContext, WindowAppearance, hsla};
+use hackdesk_rs::settings::ThemeMode;
 use hackdesk_rs::theme::{ActiveTheme, Colors, Theme};
 
 fn app() -> HeadlessAppContext {
@@ -29,4 +30,21 @@ fn colours_follow_the_theme_global() {
         cx.set_global(Theme { colors });
         assert_eq!(cx.colors().text_default, hsla(0., 0., 1., 1.));
     });
+}
+
+#[test]
+fn the_mode_picks_light_or_dark() {
+    use WindowAppearance::*;
+    assert!(Colors::for_mode(ThemeMode::Dark, Light).dark);
+    assert!(!Colors::for_mode(ThemeMode::Light, Dark).dark);
+    assert!(Colors::for_mode(ThemeMode::System, Dark).dark);
+    assert!(Colors::for_mode(ThemeMode::System, VibrantDark).dark);
+    assert!(!Colors::for_mode(ThemeMode::System, VibrantLight).dark);
+}
+
+#[test]
+fn dark_colours_differ_from_light_ones() {
+    let (light, dark) = (Colors::light(), Colors::dark());
+    assert!(dark.background_default.l < light.background_default.l);
+    assert!(dark.text_default.l > dark.background_default.l);
 }

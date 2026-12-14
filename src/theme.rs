@@ -3,7 +3,8 @@
 //! Colours are semantic tokens, named after HackDesk's CSS variables in `src/lib/themes.ts`
 //! (`--text-default` is `text_default`, and so on), so a view asks for "the subtle text colour",
 //! not for a hex value. Views read them with `cx.colors()` ([`ActiveTheme`]). Swapping the
-//! [`Theme`] global swaps every colour at once; that is how a dark theme will plug in.
+//! [`Theme`] global swaps every colour at once: [`apply`] picks light or dark colours from the
+//! settings' theme mode (System, Light or Dark) and redraws every window.
 //!
 //! ```
 //! use hackdesk_rs::theme::Colors;
@@ -12,12 +13,15 @@
 //! ```
 
 use crate::markdown::Block;
-use gpui::{App, Global, Hsla, rgb, rgba};
+use crate::settings::ThemeMode;
+use gpui::{App, Global, Hsla, WindowAppearance, rgb, rgba};
 use std::sync::LazyLock;
 
 /// Every colour the app uses, by what it is for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Colors {
+    /// Whether these are dark colours, for pictures drawn outside GPUI (diagrams, math).
+    pub dark: bool,
     /// Body text.
     pub text_default: Hsla,
     /// Secondary text: placeholders, hints, folder names.
@@ -39,10 +43,12 @@ pub struct Colors {
     pub primary_default: Hsla,
     /// The fill of a primary button.
     pub primary_solid: Hsla,
-    /// Text on a primary or destructive button.
+    /// Text on a primary button.
     pub primary_solid_foreground: Hsla,
     /// Errors, and the fill of a destructive button.
     pub destructive_default: Hsla,
+    /// Text on a destructive button.
+    pub destructive_foreground: Hsla,
     /// Selected text in the editor.
     pub selection_background: Hsla,
     /// Inline code and code blocks.
@@ -67,6 +73,7 @@ impl Colors {
     pub fn light() -> Self {
         let c = |hex: u32| -> Hsla { rgb(hex).into() };
         Self {
+            dark: false,
             text_default: c(0x24292f),
             text_subtle: c(0x8c959f),
             background_default: c(0xffffff),
@@ -80,6 +87,7 @@ impl Colors {
             primary_solid: c(0x24292f),
             primary_solid_foreground: c(0xffffff),
             destructive_default: c(0xcf222e),
+            destructive_foreground: c(0xffffff),
             selection_background: rgba(0x0969da33).into(),
             code_background: c(0xf3f4f6),
             highlight: c(0xfff3a3),
@@ -93,6 +101,51 @@ impl Colors {
             alert_warning: c(0xb45309),
             alert_caution: c(0xdc2626),
         }
+    }
+
+    /// The dark theme: HackDesk's default dark palette (HackMD Neo), on zinc greys.
+    pub fn dark() -> Self {
+        let c = |hex: u32| -> Hsla { rgb(hex).into() };
+        let a = |hex: u32| -> Hsla { rgba(hex).into() };
+        Self {
+            dark: true,
+            text_default: c(0xd4d4d8),
+            text_subtle: c(0xa1a1aa),
+            background_default: c(0x27272a),
+            background_muted: c(0x202022),
+            background_hover: c(0x323236),
+            element_hover: c(0x3f3f46),
+            background_selected: a(0x9894f938),
+            background_overlay: a(0x00000080),
+            border_default: c(0x52525b),
+            primary_default: c(0x9894f9),
+            primary_solid: c(0x5e56fe),
+            primary_solid_foreground: c(0xffffff),
+            destructive_default: c(0xf87171),
+            destructive_foreground: c(0x18181b),
+            selection_background: a(0x9894f94d),
+            code_background: c(0x323236),
+            highlight: a(0xfbbf2459),
+            container_info: a(0x9894f929),
+            container_success: a(0x59c33529),
+            container_warning: a(0xfbbf2424),
+            container_danger: a(0xf8717133),
+            container_spoiler: c(0x323236),
+            alert_note: c(0x9894f9),
+            alert_tip: c(0x59c335),
+            alert_warning: c(0xfbbf24),
+            alert_caution: c(0xf87171),
+        }
+    }
+
+    /// The colours for a theme mode. System follows `system`, the OS's appearance.
+    pub fn for_mode(mode: ThemeMode, system: WindowAppearance) -> Self {
+        let dark = match mode {
+            ThemeMode::Dark => true,
+            ThemeMode::Light => false,
+            ThemeMode::System => matches!(system, WindowAppearance::Dark | WindowAppearance::VibrantDark),
+        };
+        if dark { Self::dark() } else { Self::light() }
     }
 
     /// A container's fill, by its variant name.
@@ -154,6 +207,16 @@ impl Theme {
             Block::Code | Block::Fence => 0.875 * Self::BASE,
             _ => Self::BASE,
         }
+    }
+}
+
+/// Uses the colours for `mode` and redraws every window, if they changed. Call it when the
+/// setting or the OS's appearance changes.
+pub fn apply(mode: ThemeMode, cx: &mut App) {
+    let colors = Colors::for_mode(mode, cx.window_appearance());
+    if cx.colors() != &colors {
+        cx.set_global(Theme { colors });
+        cx.refresh_windows();
     }
 }
 

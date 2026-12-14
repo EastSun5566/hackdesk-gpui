@@ -36,9 +36,9 @@ fn rendering_rich_blocks() {
         (Kind::Math, r"\int_0^1 x^2\,dx = \frac{1}{3}"),
     ];
     for (kind, source) in cases {
-        render(kind, source, 700.).unwrap(); // warm up fonts
+        render(kind, source, 700., false).unwrap(); // warm up fonts
         let start = Instant::now();
-        render(kind, source, 700.).unwrap();
+        render(kind, source, 700., false).unwrap();
         println!("{kind:?} {:?}: {:?}", source.lines().next().unwrap(), start.elapsed());
     }
 }

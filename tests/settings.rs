@@ -6,6 +6,7 @@ use common::{open_workbench_with, press, redraw};
 use gpui::{Focusable, HeadlessAppContext, WindowHandle};
 use hackdesk_rs::settings::{AppSettings, EditorMode, ThemeMode};
 use hackdesk_rs::settings_dialog::{Page, SettingsDialog};
+use hackdesk_rs::theme::ActiveTheme;
 use hackdesk_rs::workbench::Workbench;
 use std::fs;
 use std::path::Path;
@@ -87,6 +88,27 @@ fn editor_and_theme_modes_save() {
     let settings = saved(home.path());
     assert_eq!(settings.editor.mode, EditorMode::Vim);
     assert_eq!(settings.appearance.theme, ThemeMode::Dark);
+}
+
+fn is_dark(cx: &mut HeadlessAppContext) -> bool {
+    cx.update(|app| app.colors().dark)
+}
+
+#[test]
+fn the_theme_mode_switches_the_colours() {
+    let home = tempfile::tempdir().unwrap();
+    let (mut cx, window) = open_workbench_with(home.path(), None);
+    assert!(!is_dark(&mut cx), "System follows the OS, light here");
+    press(&mut cx, window, SETTINGS);
+    with_dialog(&mut cx, window, |d, cx| d.set_theme_mode(ThemeMode::Dark, cx));
+    assert!(is_dark(&mut cx));
+    with_dialog(&mut cx, window, |d, cx| d.set_theme_mode(ThemeMode::Light, cx));
+    assert!(!is_dark(&mut cx));
+    with_dialog(&mut cx, window, |d, cx| d.set_theme_mode(ThemeMode::Dark, cx));
+
+    // The next start opens in the saved mode.
+    let (mut cx, _) = open_workbench_with(home.path(), None);
+    assert!(is_dark(&mut cx));
 }
 
 #[test]
