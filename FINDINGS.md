@@ -1,5 +1,8 @@
 # Findings
 
+Written at the prototype stage, before the port began; the port itself is tracked in
+[MIGRATION.md](MIGRATION.md).
+
 This prototype uses `gpui` 0.3.0 from crates.io and no GPUI component library. The results below
 come from a Linux cloud container with 4 cores and no GPU (drawing uses Mesa lavapipe, a software
 Vulkan driver). Nothing has been tried on macOS yet.

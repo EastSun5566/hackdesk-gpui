@@ -1,13 +1,20 @@
 # hackdesk-gpui
 
-A minimal Markdown live preview editor on [GPUI](https://github.com/zed-industries/gpui), built to
-find out whether HackDesk could move from Electron + CodeMirror to native Rust.
+An experimental port of [HackDesk](https://github.com/EastSun5566/hackdesk), the desktop app for
+HackMD, from Electron + React + CodeMirror to native Rust on
+[GPUI](https://github.com/zed-industries/gpui).
 
 The Markdown source is the only truth: the document is one `String`, saving writes it back
 unchanged, and the preview is decoration on top. The line with the cursor shows its source; every
 other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk does today.
 
 ![Cursor in the first paragraph](docs/cursor-in-paragraph.png)
+
+**Status: an early preview, not ready for daily use.** It opens a Local Vault folder or a HackMD
+workspace, edits and saves notes, and has Quick Open, the command palette, full-text search, note
+actions and part of the settings. Autosave, watching files for outside changes, panes, dark mode
+and much more are not ported yet. [MIGRATION.md](MIGRATION.md) tracks every HackDesk test and the
+known differences.
 
 ## Run
 
@@ -50,20 +57,23 @@ cargo test --release --test perf -- --ignored --nocapture
 
 ## How it works
 
-About 1,900 lines of Rust (without tests) in five modules, each starting with a comment that explains it. Read
-them bottom-up:
+A Cargo workspace. Everything under `crates/` works without a window and is tested on its own;
+each module starts with a comment that explains it.
 
-| File | What it does |
+| Path | What it does |
 |---|---|
-| `crates/document` | The source text, the selection and undo (whole snapshots). No GUI. |
-| `crates/markdown` | Runs pulldown-cmark and records, per line, the block (heading level, quote, code), and, as byte ranges, the inline styles and the syntax to hide. |
-| `crates/markdown/src/display.rs` | Turns one source line into the text that is drawn, and keeps a map between source and display offsets so clicks and the cursor land on the right byte. |
-| `src/rich.rs` | Draws Mermaid (pele-rs) and display math (katex-native) to images. |
-| `src/editor.rs` | The GPUI view: key actions, mouse, the input method (IME) handler, and a custom element that shapes each line in view at its own font size, paints it with any diagram or formula below it, and remembers the layout for hit-testing. |
+| `crates/document` | The source text, the selection, undo and completions. |
+| `crates/markdown` | Markdown and HackMD-flavoured syntax per line, and the map between source and display offsets (`display.rs`). |
+| `crates/settings` | HackDesk's settings file, its defaults and recovery from a damaged file. |
+| `crates/vault` | Local Vault notes and folders on disk. |
+| `crates/hackmd` | The HackMD API client and its offline cache. |
+| `crates/search` | Fuzzy ranking, the full-text note index (SQLite FTS5) and links between notes. |
+| `src/editor.rs` | The GPUI editor: keys, mouse, the input method (IME), and an element that shapes each line at its own size. |
+| `src/workbench.rs` | A window: the sidebar, tabs, status line, and the dialogs over them. |
+| `src/rich.rs` | Mermaid (pele-rs) and display math (katex-native) drawn to images. |
 
 An edit goes: key or IME → `Document::replace` → `markdown::analyze` (whole document) → next
 frame, for each line in view and the cursor's line, `DisplayLine::build` → `shape_text` → paint.
-Lines out of view keep the height they had when last shaped.
 
 ## References
 
@@ -80,4 +90,5 @@ See [FINDINGS.md](FINDINGS.md) for what this prototype answers and what it does 
 
 ## License
 
-AGPL-3.0, the same as HackDesk. See [LICENSE](LICENSE).
+AGPL-3.0, the same as HackDesk. See [LICENSE](LICENSE). The app icon (`assets/icon.icns`) is
+HackDesk's.
