@@ -1,12 +1,11 @@
 # Builds apps to download: a macOS app (Apple silicon and Intel) and a Linux binary.
 #
-# Every push to main keeps them as artifacts of its run (Actions tab, the run, Artifacts). A tag
-# such as v0.1.0 also attaches them to a GitHub release. Run it by hand from the Actions tab too.
+# A tag such as v0.1.0 builds them and attaches them to a GitHub release. Run it by hand from the
+# Actions tab to build them without a release; they are then the run's artifacts.
 name: Package
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 

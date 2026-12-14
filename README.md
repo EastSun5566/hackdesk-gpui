@@ -32,10 +32,11 @@ Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z
 
 ## Download a build
 
-The [Package workflow](.github/workflows/package.yml) builds a macOS app (Apple silicon and
-Intel) and a Linux binary on every push to `main`. Download them from the run's Artifacts in the
-Actions tab. A tag such as `v0.1.0` also attaches them to a GitHub release. To build the app on a
-Mac yourself, run `scripts/bundle-macos.sh`; it writes `dist/HackDesk Preview.app`.
+Download the macOS app (Apple silicon and Intel) or the Linux binary from
+[Releases](https://github.com/EastSun5566/hackdesk-gpui/releases). The
+[Package workflow](.github/workflows/package.yml) builds them for each tag such as `v0.1.0`. To
+build the app on a Mac yourself, run `scripts/bundle-macos.sh`; it writes
+`dist/HackDesk Preview.app`.
 
 The app is called HackDesk Preview, so it sits next to HackDesk rather than replacing it. It is
 not signed with a Developer ID, so macOS blocks it after a download. To open it, either:
