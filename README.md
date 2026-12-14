@@ -34,7 +34,7 @@ Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z
 
 Download the macOS app (Apple silicon and Intel) or the Linux binary from
 [Releases](https://github.com/EastSun5566/hackdesk-gpui/releases). The
-[Package workflow](.github/workflows/package.yml) builds them for each tag such as `v0.1.0`. To
+[Package workflow](.github/workflows/package.yml) builds them when a release is published. To
 build the app on a Mac yourself, run `scripts/bundle-macos.sh`; it writes
 `dist/HackDesk Preview.app`.
 
