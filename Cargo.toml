@@ -24,6 +24,7 @@ uuid = { version = "1", features = ["v4"] }
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["x11", "wayland"] }
 hackdesk-document = { path = "crates/document" }
+hackdesk-hackmd = { path = "crates/hackmd" }
 hackdesk-markdown = { path = "crates/markdown" }
 hackdesk-search = { path = "crates/search" }
 hackdesk-settings = { path = "crates/settings" }
@@ -40,6 +41,8 @@ image = { version = "0.25", default-features = false }
 trash = "5"
 
 [dev-dependencies]
+futures = "0.3"
+serde_json.workspace = true
 tempfile.workspace = true
 gpui = { version = "0.3.0", features = ["test-support"] }
 gpui_platform = { version = "0.3.0", features = ["test-support", "bench-support"] }

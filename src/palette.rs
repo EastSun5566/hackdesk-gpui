@@ -7,12 +7,15 @@
 //! - The command palette (Cmd-K, Cmd-Shift-P) lists the workbench's commands, ranked the same way
 //!   by label, description and keywords.
 //! - Move Note to Folder… lists the folders, Root first, to move the open note into.
+//! - Switch Workspace… (Cmd-Shift-O) lists Local Vault, then My Workspace and the teams on
+//!   HackMD. HackDesk shows these in a switcher at the top of the sidebar.
 //! - Up and Down move the selection, Enter chooses it, Escape closes the palette. Escape in a
 //!   Quick Open opened from the command palette goes back to the commands.
 //!
 //! The ranking ([`results`]) is plain data, so tests can check it without a window.
 
 use crate::editor::Theme;
+use crate::hackmd::Workspace;
 use crate::search::fuzzy::{FuzzySearch, SearchFields};
 use crate::text_field::{TextField, TextFieldEvent};
 use crate::vault::Snapshot;
@@ -43,6 +46,8 @@ pub enum Mode {
     Commands,
     /// The folders to move the open note into.
     MoveTo,
+    /// Local Vault and the HackMD workspaces.
+    Workspaces,
 }
 
 /// A command the palette can run.
@@ -59,6 +64,7 @@ pub enum Command {
     RenameNote,
     MoveNote,
     DeleteNote,
+    SwitchWorkspace,
 }
 
 struct CommandInfo {
@@ -143,6 +149,13 @@ const COMMANDS: &[CommandInfo] = &[
         shortcut: "⌘,",
     },
     CommandInfo {
+        command: Command::SwitchWorkspace,
+        label: "Switch Workspace…",
+        description: "Open the workspace switcher at the top of the sidebar.",
+        keywords: &["workspace", "workspaces", "team", "switch", "local vault", "history"],
+        shortcut: "⇧⌘O",
+    },
+    CommandInfo {
         command: Command::FocusNoteFinder,
         label: "Focus Note Finder",
         description: "Focus workspace note search.",
@@ -161,6 +174,7 @@ pub enum Target {
     Command(Command),
     /// A folder to move the open note into, by relative path; `None` is the root.
     MoveTo(Option<String>),
+    Workspace(Workspace),
 }
 
 /// One row of the results.
@@ -175,12 +189,33 @@ pub struct Item {
 }
 
 /// The rows for `query`, grouped as the palette shows them.
-pub fn results(mode: Mode, query: &str, snapshot: Option<&Snapshot>) -> Vec<Item> {
+pub fn results(mode: Mode, query: &str, snapshot: Option<&Snapshot>, workspaces: &[Workspace]) -> Vec<Item> {
     match mode {
         Mode::QuickOpen => snapshot.map_or_else(Vec::new, |s| quick_open(s, query)),
         Mode::Commands => commands(query),
         Mode::MoveTo => snapshot.map_or_else(Vec::new, |s| move_to(s, query)),
+        Mode::Workspaces => switch_to(workspaces, query),
     }
+}
+
+/// The workspaces, ranked by name.
+fn switch_to(workspaces: &[Workspace], query: &str) -> Vec<Item> {
+    let search = FuzzySearch::new(
+        workspaces.iter().map(|w| SearchFields { primary: vec![w.name()], secondary: Vec::new() }),
+    );
+    search
+        .search(query)
+        .into_iter()
+        .map(|i| {
+            let workspace = &workspaces[i];
+            Item {
+                group: if workspace.is_hackmd() { "HackMD" } else { "Local" },
+                title: workspace.name().into(),
+                meta: String::new(),
+                target: Target::Workspace(workspace.clone()),
+            }
+        })
+        .collect()
 }
 
 /// The root, then every folder, ranked by name and path.
@@ -269,6 +304,7 @@ fn placeholder(mode: Mode) -> &'static str {
         Mode::QuickOpen => "Search notes and folders…",
         Mode::Commands => "Search commands…",
         Mode::MoveTo => "Move to folder…",
+        Mode::Workspaces => "Switch workspace…",
     }
 }
 
@@ -290,6 +326,7 @@ pub struct Palette {
     pub selected: usize,
     /// The notes and folders at the time the palette opened.
     snapshot: Option<Snapshot>,
+    workspaces: Vec<Workspace>,
     /// Escape goes back to the commands, as in a Quick Open run from the command palette.
     back_to_commands: bool,
 }
@@ -297,7 +334,12 @@ pub struct Palette {
 impl EventEmitter<PaletteEvent> for Palette {}
 
 impl Palette {
-    pub fn new(mode: Mode, snapshot: Option<Snapshot>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        mode: Mode,
+        snapshot: Option<Snapshot>,
+        workspaces: Vec<Workspace>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let field = cx.new(|cx| TextField::new("", placeholder(mode), cx));
         let field_events = cx.subscribe(&field, |this, field, TextFieldEvent::Changed, cx| {
             this.query = field.read(cx).text().to_owned();
@@ -312,6 +354,7 @@ impl Palette {
             items: Vec::new(),
             selected: 0,
             snapshot,
+            workspaces,
             back_to_commands: false,
         };
         palette.refresh();
@@ -319,7 +362,7 @@ impl Palette {
     }
 
     fn refresh(&mut self) {
-        self.items = results(self.mode, &self.query, self.snapshot.as_ref());
+        self.items = results(self.mode, &self.query, self.snapshot.as_ref(), &self.workspaces);
         self.selected = 0;
     }
 

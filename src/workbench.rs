@@ -14,19 +14,24 @@
 //!   (see [`notes`]).
 //! - Cmd-, opens the settings (see [`crate::settings_dialog`]). The folder shown is the Local Vault
 //!   folder the settings open, unless the app was started with a folder.
+//! - Cmd-Shift-O switches to My Workspace or a team on HackMD, and back (see [`hackmd`]).
 //!
 //! Notes are read and saved through `VaultService`. A save names the revision the note was read
 //! at, so a file changed outside the app is not overwritten.
 
+mod hackmd;
 mod notes;
+
+pub use hackmd::{CHANGED_ON_HACKMD, LOCAL_ONLY};
 
 use crate::dialog::Dialog;
 use crate::editor::{Editor, EditorEvent, Theme};
 use crate::finder::{self, FinderResult};
+use crate::hackmd::{Account, Note as HackmdNote, Team, User, Workspace};
 use crate::palette::{Command, Mode, Palette, PaletteEvent, Target};
 use crate::search::{NoteIndex, NoteIndexOptions, ReadNotes, Scope};
 use crate::settings::{AppSettings, Update};
-use crate::settings_dialog::{SettingsDialog, SettingsDialogEvent};
+use crate::settings_dialog::{HackmdAccount, SettingsDialog, SettingsDialogEvent};
 use crate::text_field::{TextField, TextFieldEvent};
 use crate::vault::{Configured, Revision, Snapshot, VaultService, compare_names};
 use gpui::{
@@ -52,6 +57,7 @@ actions!(
         FinderOpen,
         FinderLeave,
         NewNote,
+        SwitchWorkspace,
     ]
 );
 
@@ -67,6 +73,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary("cmd-shift-p", "ctrl-shift-p"), CommandPalette, context),
         KeyBinding::new(secondary("cmd-,", "ctrl-,"), OpenSettings, context),
         KeyBinding::new(secondary("cmd-n", "ctrl-n"), NewNote, context),
+        KeyBinding::new(secondary("cmd-shift-o", "ctrl-shift-o"), SwitchWorkspace, context),
         // Only from the sidebar, so `/` still types in a note, as in HackDesk.
         KeyBinding::new("/", FocusNoteFinder, Some("Sidebar")),
         KeyBinding::new("down", FinderNext, Some("NoteFinder")),
@@ -86,9 +93,16 @@ pub struct Tab {
     pub title: String,
     pub relative_path: String,
     pub editor: Entity<Editor>,
-    /// The note's file as last read or saved; a save is refused if the file changed since.
-    revision: Revision,
+    source: Source,
     _events: Subscription,
+}
+
+/// Where a tab's note is saved.
+enum Source {
+    /// A Local Vault file, at the revision last read or saved; a save is refused if the file
+    /// changed since.
+    Local(Revision),
+    Hackmd(hackmd::Remote),
 }
 
 /// A row of the sidebar tree.
@@ -140,6 +154,16 @@ pub struct Workbench {
     /// A rename or delete dialog, while it is open.
     dialog: Option<(Entity<Dialog>, Subscription)>,
     trash: notes::Trash,
+    account: Option<Account>,
+    user: Option<User>,
+    teams: Vec<Team>,
+    /// Reading the account's user and teams.
+    account_task: Option<Task<()>>,
+    workspace: Workspace,
+    /// The notes of the HackMD workspace shown.
+    hackmd_notes: Vec<HackmdNote>,
+    /// Reading a HackMD workspace's notes, or a note.
+    loading: Option<Task<()>>,
 }
 
 impl Workbench {
@@ -180,6 +204,13 @@ impl Workbench {
             finder_selected: 0,
             dialog: None,
             trash: notes::system_trash(),
+            account: None,
+            user: None,
+            teams: Vec::new(),
+            account_task: None,
+            workspace: Workspace::Local,
+            hackmd_notes: Vec::new(),
+            loading: None,
         };
         workbench.root = workbench.update_folders();
         workbench.rescan(cx);
@@ -247,6 +278,9 @@ impl Workbench {
     }
 
     fn focus_note_finder(&mut self, _: &FocusNoteFinder, window: &mut Window, cx: &mut Context<Self>) {
+        if self.refuse_in_hackmd(cx) {
+            return;
+        }
         window.focus(&self.finder.focus_handle(cx), cx);
         cx.notify();
     }
@@ -322,6 +356,14 @@ impl Workbench {
 
     /// The sidebar's rows, top to bottom: inside each folder, folders first, then notes.
     pub fn rows(&self) -> Vec<Row> {
+        if self.workspace.is_hackmd() {
+            let row = |n: &HackmdNote| Row {
+                depth: 0,
+                label: n.title.clone(),
+                kind: RowKind::Note { id: n.id.clone() },
+            };
+            return self.hackmd_notes.iter().map(row).collect();
+        }
         let Some(snapshot) = &self.snapshot else { return Vec::new() };
         let mut rows = Vec::new();
         self.push_rows(snapshot, None, 0, &mut rows);
@@ -363,6 +405,9 @@ impl Workbench {
         if let Some(i) = self.tabs.iter().position(|t| t.note_id == note_id) {
             return self.activate(i, window, cx);
         }
+        if self.workspace.is_hackmd() {
+            return self.open_hackmd_note(note_id, window, cx);
+        }
         let document = match self.vault.read_note(note_id) {
             Ok(document) => document,
             Err(e) => {
@@ -370,20 +415,31 @@ impl Workbench {
                 return cx.notify();
             }
         };
-        let editor = cx.new(|cx| Editor::new(document.content, None, cx));
-        let id = document.note.id.clone();
+        let note = document.note;
+        let source = Source::Local(note.revision);
+        self.push_tab(note.id, note.title, note.relative_path, document.content, source, window, cx);
+    }
+
+    /// Opens a tab with a note's text, and switches to it.
+    #[allow(clippy::too_many_arguments)]
+    fn push_tab(
+        &mut self,
+        note_id: String,
+        title: String,
+        relative_path: String,
+        content: String,
+        source: Source,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editor = cx.new(|cx| Editor::new(content, None, cx));
+        let id = note_id.clone();
         let events = cx.subscribe_in(&editor, window, move |this, _, event, window, cx| match event {
             EditorEvent::Save => this.save(&id, window, cx),
             EditorEvent::Changed => cx.notify(),
         });
-        self.tabs.push(Tab {
-            note_id: document.note.id,
-            title: document.note.title,
-            relative_path: document.note.relative_path,
-            editor,
-            revision: document.note.revision,
-            _events: events,
-        });
+        self.tabs.push(Tab { note_id, title, relative_path, editor, source, _events: events });
+        self.status = None;
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
@@ -395,13 +451,16 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Saves a tab's text over the revision it was read at.
-    pub fn save(&mut self, note_id: &str, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.tabs.iter_mut().find(|t| t.note_id == note_id) else { return };
+    /// Saves a tab's text: a Local Vault note over the revision it was read at, a HackMD note in
+    /// the background.
+    pub fn save(&mut self, note_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.tabs.iter().position(|t| t.note_id == note_id) else { return };
+        let tab = &mut self.tabs[index];
+        let Source::Local(revision) = &mut tab.source else { return self.save_hackmd(index, window, cx) };
         let text = tab.editor.read(cx).doc.text.clone();
-        match self.vault.write_note(note_id, &text, None, &tab.revision) {
+        match self.vault.write_note(note_id, &text, None, revision) {
             Ok(changed) => {
-                tab.revision = changed.value.note.revision;
+                *revision = changed.value.note.revision;
                 tab.editor.update(cx, |editor, cx| editor.mark_saved(cx));
                 self.snapshot = Some(changed.snapshot);
                 self.status = None;
@@ -413,8 +472,12 @@ impl Workbench {
     }
 
     /// Closes a tab, saving it first if it has changes. A tab that cannot be saved stays open.
+    /// A HackMD tab closes once its save succeeds.
     pub fn close_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get(index) else { return };
+        if let Source::Hackmd(_) = tab.source {
+            return self.close_hackmd_tab(index, window, cx);
+        }
         if tab.editor.read(cx).is_dirty() {
             let id = tab.note_id.clone();
             self.save(&id, window, cx);
@@ -466,8 +529,12 @@ impl Workbench {
 
     /// Opens Quick Open or the command palette, and focuses its search box.
     pub fn open_palette(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(mode, Mode::QuickOpen | Mode::MoveTo) && self.refuse_in_hackmd(cx) {
+            return;
+        }
         let snapshot = self.snapshot.clone();
-        let palette = cx.new(|cx| Palette::new(mode, snapshot, cx));
+        let workspaces = self.workspaces();
+        let palette = cx.new(|cx| Palette::new(mode, snapshot, workspaces, cx));
         let events = cx.subscribe_in(&palette, window, |this, _, event, window, cx| {
             this.close_palette(window, cx);
             if let PaletteEvent::Chose(target) = event {
@@ -505,6 +572,8 @@ impl Workbench {
             Target::Command(Command::RenameNote) => self.ask_rename(window, cx),
             Target::Command(Command::MoveNote) => self.ask_move(window, cx),
             Target::Command(Command::DeleteNote) => self.ask_delete(window, cx),
+            Target::Command(Command::SwitchWorkspace) => self.open_palette(Mode::Workspaces, window, cx),
+            Target::Workspace(workspace) => self.switch_workspace(workspace.clone(), window, cx),
             Target::MoveTo(parent) => {
                 if let Some(id) = self.active_tab().map(|t| t.note_id.clone()) {
                     self.move_note(&id, parent.as_deref(), window, cx);
@@ -552,6 +621,8 @@ impl Workbench {
         let Some(settings) = &self.settings else { return };
         let saved = settings.saved().clone();
         let dialog = cx.new(|cx| SettingsDialog::new(saved, cx));
+        let hackmd = self.hackmd_account();
+        dialog.update(cx, |dialog, cx| dialog.set_hackmd(hackmd, cx));
         let events = cx.subscribe_in(&dialog, window, |this, dialog, event, window, cx| match event {
             SettingsDialogEvent::Update(update) => this.apply(dialog, (**update).clone(), window, cx),
             SettingsDialogEvent::Close => {
@@ -630,16 +701,24 @@ impl Workbench {
         self.open_palette(Mode::Commands, window, cx);
     }
 
+    fn switch_workspace_action(&mut self, _: &SwitchWorkspace, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_palette(Mode::Workspaces, window, cx);
+    }
+
     fn active_tab(&self) -> Option<&Tab> {
         self.tabs.get(self.active?)
     }
 
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = self
-            .root
-            .as_ref()
-            .and_then(|r| r.file_name())
-            .map_or("Local Vault".into(), |n| n.to_string_lossy().into_owned());
+        let name = match &self.workspace {
+            Workspace::Local => self
+                .root
+                .as_ref()
+                .and_then(|r| r.file_name())
+                .map_or("Local Vault".into(), |n| n.to_string_lossy().into_owned()),
+            workspace => workspace.name().to_owned(),
+        };
+        let hackmd = self.workspace.is_hackmd();
         let active_id = self.active_tab().map(|t| t.note_id.clone());
         let rows = self.rows().into_iter().enumerate().map(|(i, row)| {
             let selected = matches!(&row.kind, RowKind::Note { id } if Some(id) == active_id.as_ref());
@@ -694,23 +773,34 @@ impl Workbench {
             .text_size(px(14.))
             .text_color(Theme::text())
             .child(div().px(px(8.)).py(px(6.)).text_color(Theme::muted()).child(SharedString::from(name)))
-            .child(
-                div()
-                    .key_context("NoteFinder")
-                    .on_action(cx.listener(Self::finder_next))
-                    .on_action(cx.listener(Self::finder_previous))
-                    .on_action(cx.listener(Self::finder_open))
-                    .on_action(cx.listener(Self::finder_leave))
-                    .mx(px(4.))
-                    .mb(px(6.))
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(6.))
-                    .bg(Theme::background())
-                    .border_1()
-                    .border_color(Theme::quote_bar())
-                    .child(self.finder.clone()),
-            )
+            .when(!hackmd, |d| {
+                d.child(
+                    div()
+                        .key_context("NoteFinder")
+                        .on_action(cx.listener(Self::finder_next))
+                        .on_action(cx.listener(Self::finder_previous))
+                        .on_action(cx.listener(Self::finder_open))
+                        .on_action(cx.listener(Self::finder_leave))
+                        .mx(px(4.))
+                        .mb(px(6.))
+                        .px(px(8.))
+                        .py(px(5.))
+                        .rounded(px(6.))
+                        .bg(Theme::background())
+                        .border_1()
+                        .border_color(Theme::quote_bar())
+                        .child(self.finder.clone()),
+                )
+            })
+            .when(hackmd && self.hackmd_notes.is_empty(), |d| {
+                d.child(
+                    div().px(px(8.)).py(px(6.)).text_color(Theme::muted()).child(if self.loading.is_some() {
+                        "Loading notes…"
+                    } else {
+                        "No notes"
+                    }),
+                )
+            })
             .children(list)
     }
 
@@ -872,7 +962,7 @@ impl Render for Workbench {
                 .items_center()
                 .justify_center()
                 .text_color(Theme::muted())
-                .child(if self.root.is_some() {
+                .child(if self.root.is_some() || self.workspace.is_hackmd() {
                     "Open a note from the sidebar"
                 } else {
                     "Add a folder in Settings › Vault (⌘,)"
@@ -889,6 +979,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::command_palette))
             .on_action(cx.listener(Self::open_settings_action))
             .on_action(cx.listener(Self::new_note_action))
+            .on_action(cx.listener(Self::switch_workspace_action))
             .relative()
             .size_full()
             .flex()

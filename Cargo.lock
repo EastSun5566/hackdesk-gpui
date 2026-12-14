@@ -2912,11 +2912,13 @@ dependencies = [
 name = "hackdesk-gpui"
 version = "0.1.0"
 dependencies = [
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
  "gtk",
  "hackdesk-document",
+ "hackdesk-hackmd",
  "hackdesk-markdown",
  "hackdesk-search",
  "hackdesk-settings",
@@ -2927,6 +2929,7 @@ dependencies = [
  "pele-rs",
  "raw-window-handle",
  "resvg 0.45.1",
+ "serde_json",
  "tempfile",
  "trash",
  "wry",

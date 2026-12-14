@@ -8,6 +8,7 @@
 
 use gpui::{App, AppContext, Bounds, Focusable, KeyBinding, WindowBounds, WindowOptions, actions, px, size};
 use hackdesk_gpui::editor::*;
+use hackdesk_gpui::hackmd::Account;
 use hackdesk_gpui::workbench::{self, Workbench};
 use hackdesk_gpui::{palette, settings_dialog};
 use std::path::PathBuf;
@@ -51,7 +52,11 @@ fn main() {
             }
             folder => {
                 cx.open_window(options, move |window, cx| {
-                    let workbench = cx.new(|cx| Workbench::new(&home, folder, cx));
+                    let workbench = cx.new(|cx| {
+                        let mut workbench = Workbench::new(&home, folder, cx);
+                        workbench.set_account(Account::connect(&home), cx);
+                        workbench
+                    });
                     window.focus(&workbench.focus_handle(cx), cx);
                     workbench
                 })

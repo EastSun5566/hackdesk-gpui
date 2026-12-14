@@ -5,12 +5,14 @@
 //! - Editor: the editor mode. It is saved, but the editor has only the standard mode yet.
 //! - Appearance: the theme mode. It is saved, but the app has only the light theme yet.
 //! - Vault: the Local Vault folders. Clicking one opens it; a folder can be added or forgotten.
+//! - HackMD: where the API token came from and who it signs in (see [`crate::hackmd`]).
 //!
 //! As in HackDesk, each change saves at once; there is no Save button. The dialog does not save
 //! itself: it emits [`SettingsDialogEvent::Update`], the workbench saves the change and hands the
 //! saved settings back with [`SettingsDialog::set_settings`].
 
 use crate::editor::Theme;
+use crate::hackmd::TokenOrigin;
 use crate::settings::{EditorMode, SafeSettings, ThemeMode, Update, VaultChange};
 use crate::text_field::{TextField, TextFieldEvent};
 use gpui::{
@@ -101,6 +103,15 @@ pub struct SettingsDialog {
     settings: SafeSettings,
     title: Entity<TextField>,
     _title_events: Subscription,
+    hackmd: Option<HackmdAccount>,
+}
+
+/// What Settings › HackMD shows about the account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HackmdAccount {
+    pub origin: TokenOrigin,
+    /// The signed-in user's name and username, once read.
+    pub user: Option<(String, String)>,
 }
 
 impl EventEmitter<SettingsDialogEvent> for SettingsDialog {}
@@ -121,12 +132,23 @@ impl SettingsDialog {
             settings,
             title,
             _title_events: title_events,
+            hackmd: None,
         }
     }
 
     /// The settings as saved, after a change.
     pub fn set_settings(&mut self, settings: SafeSettings, cx: &mut Context<Self>) {
         self.settings = settings;
+        cx.notify();
+    }
+
+    pub fn hackmd(&self) -> Option<&HackmdAccount> {
+        self.hackmd.as_ref()
+    }
+
+    /// The HackMD account to show; `None` without a token.
+    pub fn set_hackmd(&mut self, account: Option<HackmdAccount>, cx: &mut Context<Self>) {
+        self.hackmd = account;
         cx.notify();
     }
 
@@ -212,6 +234,7 @@ impl SettingsDialog {
                 section("Theme").children(options).into_any_element()
             }
             Page::Vault => self.render_vaults(cx),
+            Page::Hackmd => self.render_hackmd(),
             _ => div().text_color(Theme::muted()).child("Not ported yet.").into_any_element(),
         }
     }
@@ -257,6 +280,29 @@ impl SettingsDialog {
                 ),
             )
             .into_any_element()
+    }
+}
+
+impl SettingsDialog {
+    /// Where the token came from and who it signs in, or how to give one. Tokens are read, never
+    /// saved, while HackDesk's own token needs the system keyring.
+    fn render_hackmd(&self) -> gpui::AnyElement {
+        let muted = |text: &'static str| div().text_size(px(13.)).text_color(Theme::muted()).child(text);
+        let account = match &self.hackmd {
+            Some(account) => {
+                let user = match &account.user {
+                    Some((name, username)) => format!("{name} (@{username})"),
+                    None => "Not signed in yet".into(),
+                };
+                section("Account")
+                    .child(row("Token from", SharedString::from(account.origin.label())))
+                    .child(row("Signed in as", SharedString::from(user)))
+            }
+            None => section("Account")
+                .child("No HackMD API token found.")
+                .child(muted("Set HACKMD_API_TOKEN, or sign in with hackmd-cli, then restart.")),
+        };
+        account.child(muted("This preview reads a token but does not save one.")).into_any_element()
     }
 }
 

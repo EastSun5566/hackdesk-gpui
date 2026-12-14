@@ -105,7 +105,7 @@ unit tests under them often test one way of building it.
 
 - **`app` (first outline)**
   - `cargo run -- <folder>` opens the workbench over a Local Vault folder: sidebar tree, tabs,
-    editor and status line. Settings, workspaces and the vault switcher are not wired yet.
+    editor and status line.
   - Notes save on Save and when their tab closes. HackDesk's autosave, drafts and the prompt for
     a note changed on disk are not ported yet: such a save is refused and the tab stays open.
   - The folder is read on the main thread, and is not watched for changes yet.
@@ -130,6 +130,16 @@ unit tests under them often test one way of building it.
     HackDesk renames from the note's title field and starts a new note as an unsaved draft; here
     rename uses a dialog and a new note is a file at once. The sidebar's context menu, drag and
     drop, and folder actions are not ported yet.
+  - HackMD workspaces: the token comes from `HACKMD_API_TOKEN` or hackmd-cli's
+    `~/.hackmd/config.json`, read at start and never saved. HackDesk's own token is encrypted
+    with the system keyring, which is not ported, so it is not read. Settings › HackMD shows the
+    token's source and the signed-in user. Switch Workspace… (Cmd-Shift-O) is a palette list of
+    Local Vault, My Workspace and the teams, where HackDesk has a switcher in the sidebar. A
+    HackMD workspace lists its notes flat (no folders), opens them, and saves on Save and when
+    the tab closes. A save first checks the note's ETag and is refused if the note changed on
+    HackMD. When HackMD accepts a save without sending the note back, the note is read again
+    for its new ETag. History, folders, Quick Open, the Note
+    Finder, note actions, comments, sharing and offline drafts are not ported for HackMD yet.
 
 Places where a ported crate does not do exactly what HackDesk does, and why.
 

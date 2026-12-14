@@ -14,12 +14,14 @@
 //! - `dialog`: a small modal dialog that asks for text or a confirmation.
 //! - `editor`: the GPUI view and element that draw it all and take input.
 //! - `finder`: the Note Finder's results.
+//! - `hackmd`: the HackMD account and its token, through `hackdesk-hackmd`.
 //! - `palette`: Quick Open and the command palette.
 //! - `rich`: Mermaid diagrams and math drawn as pictures.
 //! - `settings`: HackDesk's settings file, through `hackdesk-settings`.
 //! - `settings_dialog`: the settings dialog.
 //! - `text_field`: a one-line text box.
-//! - `workbench`: a window's sidebar, tabs and editors over a Local Vault folder.
+//! - `workbench`: a window's sidebar, tabs and editors over a Local Vault folder or a HackMD
+//!   workspace.
 
 pub use hackdesk_document as document;
 pub use hackdesk_markdown as markdown;
@@ -31,6 +33,7 @@ pub mod completion;
 pub mod dialog;
 pub mod editor;
 pub mod finder;
+pub mod hackmd;
 pub mod palette;
 pub mod rich;
 pub mod settings;

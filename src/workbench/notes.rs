@@ -6,7 +6,7 @@
 //! changes first, so a file changed outside the app is never renamed under its new text. Moving
 //! to the trash asks first.
 
-use super::{Mode, Workbench};
+use super::{Mode, Source, Workbench};
 use crate::dialog::{Dialog, DialogEvent};
 use crate::vault::{Changed, Document, Revision, Snapshot, VaultError};
 use gpui::{AppContext, Context, Focusable, Window};
@@ -28,6 +28,9 @@ impl Workbench {
 
     /// Creates an "Untitled" note in the open note's folder, or at the root, and opens it.
     pub fn new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.refuse_in_hackmd(cx) {
+            return;
+        }
         if self.root.is_none() {
             self.status = Some("Add a folder in Settings › Vault first.".into());
             return cx.notify();
@@ -55,6 +58,9 @@ impl Workbench {
 
     /// Asks for a new title for the open note.
     pub fn ask_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.refuse_in_hackmd(cx) {
+            return;
+        }
         let Some((id, title)) = self.active_tab().map(|t| (t.note_id.clone(), t.title.clone())) else {
             return self.need_note(cx);
         };
@@ -108,6 +114,9 @@ impl Workbench {
 
     /// Asks before moving the open note to the trash.
     pub fn ask_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.refuse_in_hackmd(cx) {
+            return;
+        }
         let Some((id, title)) = self.active_tab().map(|t| (t.note_id.clone(), t.title.clone())) else {
             return self.need_note(cx);
         };
@@ -146,7 +155,10 @@ impl Workbench {
                 return None;
             }
         }
-        Some(Some(self.tabs[index].revision.clone()))
+        match &self.tabs[index].source {
+            Source::Local(revision) => Some(Some(revision.clone())),
+            Source::Hackmd(_) => None,
+        }
     }
 
     /// Takes a renamed or moved note's new name, path and revision.
@@ -155,7 +167,7 @@ impl Workbench {
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.note_id == note.id) {
             tab.title = note.title;
             tab.relative_path = note.relative_path;
-            tab.revision = note.revision;
+            tab.source = Source::Local(note.revision);
         }
         if let Some(parent) = &note.parent_path {
             self.reveal_folder(parent, cx);
