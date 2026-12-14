@@ -15,10 +15,17 @@ fn shoot(name: &str, cursor_at: &str) {
 
 /// Like `shoot`, after pressing `keys` (see `common::press`).
 fn shoot_after_keys(name: &str, cursor_at: &str, keys: &'static str) {
+    shoot_part(name, "", cursor_at, keys);
+}
+
+/// Like `shoot_after_keys`, with the sample from the first `start_at` on, for a part that would
+/// be out of view.
+fn shoot_part(name: &str, start_at: &str, cursor_at: &str, keys: &'static str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(root.join("fixtures/sample.md")).unwrap();
+    let text = &text[text.find(start_at).expect("start text is in the sample")..];
     let cursor = text.find(cursor_at).expect("cursor text is in the sample");
-    let (mut cx, window) = common::open(&text, cursor);
+    let (mut cx, window) = common::open(text, cursor);
     if !keys.is_empty() {
         common::press(&mut cx, window, keys);
     }
@@ -41,7 +48,7 @@ fn screenshots() {
     shoot("cursor-in-paragraph", "A paragraph with");
     shoot("cursor-in-heading", "Lists");
     shoot("cursor-in-cjk", "這是一段中文");
-    shoot("cursor-in-mermaid", "  A[打開筆記]");
+    shoot_part("cursor-in-mermaid", "### Code", "  A[打開筆記]", "");
     shoot("hackmd-marks-hidden", "A paragraph with");
     shoot("hackmd-marks-active", "Marks:");
     shoot("panels-in-container", "A container, tinted");
@@ -52,13 +59,15 @@ fn screenshots() {
 #[test]
 fn workbench_screenshot() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::copy(root.join("fixtures/sample.md"), dir.path().join("HackDesk on GPUI.md")).unwrap();
-    std::fs::write(dir.path().join("Meeting notes.md"), "# Meeting notes\n\n- [ ] Ship the workbench\n")
-        .unwrap();
-    std::fs::create_dir(dir.path().join("Projects")).unwrap();
-    std::fs::write(dir.path().join("Projects/Roadmap.md"), "# Roadmap\n").unwrap();
-    let (mut cx, window) = common::open_workbench(dir.path());
+    let temp = tempfile::tempdir().unwrap();
+    // The sidebar shows the folder's name.
+    let dir = temp.path().join("Notes");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::copy(root.join("fixtures/sample.md"), dir.join("HackDesk on GPUI.md")).unwrap();
+    std::fs::write(dir.join("Meeting notes.md"), "# Meeting notes\n\n- [ ] Ship the workbench\n").unwrap();
+    std::fs::create_dir(dir.join("Projects")).unwrap();
+    std::fs::write(dir.join("Projects/Roadmap.md"), "# Roadmap\n").unwrap();
+    let (mut cx, window) = common::open_workbench(&dir);
     cx.update(|app| {
         window
             .update(app, |w, window, cx| {
@@ -73,7 +82,7 @@ fn workbench_screenshot() {
             })
             .unwrap()
     });
-    common::press(&mut cx, window, "! ctrl-s x");
+    common::redraw(&mut cx, window);
     let image = cx.capture_screenshot(window.into()).expect("headless renderer available");
     save(&image, "workbench");
 }

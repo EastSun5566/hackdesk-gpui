@@ -4,6 +4,8 @@ An experimental port of [HackDesk](https://github.com/EastSun5566/hackdesk), the
 HackMD, from Electron + React + CodeMirror to native Rust on
 [GPUI](https://github.com/zed-industries/gpui).
 
+![The workbench: the sidebar, tabs and a note in the live preview](docs/workbench.png)
+
 The Markdown source is the only truth: the document is one `String`, saving writes it back
 unchanged, and the preview is decoration on top. The line with the cursor shows its source; every
 other line hides its Markdown punctuation (`**`, `# `, `](url)`), as HackDesk does today.
