@@ -21,8 +21,25 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  version:
+    name: Version matches the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the release tag is v<Cargo.toml version>
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The release is $TAG but Cargo.toml says $version. Bump the version first."
+            exit 1
+          fi
+
   macos:
     name: macOS app
+    needs: version
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +57,7 @@ jobs:
 
   linux:
     name: Linux binary
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
