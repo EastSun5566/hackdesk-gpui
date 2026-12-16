@@ -1,12 +1,13 @@
 # Builds apps to download: a macOS app (Apple silicon and Intel) and a Linux binary.
 #
-# Publishing a GitHub release builds them and attaches them to it. Run it by hand from the Actions
-# tab to build them without a release; they are then the run's artifacts.
+# Pushing a version tag (`git tag v0.1.4 && git push origin v0.1.4`) builds them and publishes a
+# GitHub release for the tag with them attached. Run it by hand from the Actions tab to build them
+# without a release; they are then the run's artifacts.
 name: Package
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -26,14 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check that the release tag is v<Cargo.toml version>
-        if: github.event_name == 'release'
+      - name: Check that the tag is v<Cargo.toml version>
+        if: github.ref_type == 'tag'
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           if [ "$TAG" != "v$version" ]; then
-            echo "::error::The release is $TAG but Cargo.toml says $version. Bump the version first."
+            echo "::error::The tag is $TAG but Cargo.toml says $version. Bump the version first."
             exit 1
           fi
 
@@ -83,7 +84,7 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name == 'release'
+    if: github.ref_type == 'tag'
     needs: [macos, linux]
     runs-on: ubuntu-latest
     permissions:
@@ -93,8 +94,16 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Attach the apps to the release
+      - name: Publish the release with the apps
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          TAG: ${{ github.ref_name }}
+        # Notes list the pull requests and commits since the last release. If the release already
+        # exists (made by hand, or a re-run), the apps replace its files instead.
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              --title "HackDesk Preview $TAG"
+          fi

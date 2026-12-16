@@ -39,7 +39,9 @@ Keys: arrows (with Shift to select), Home/End, Cmd/Ctrl + A, C, X, V, Z, Shift+Z
 
 Download the macOS app (Apple silicon and Intel) or the Linux binary from
 [Releases](https://github.com/EastSun5566/hackdesk-rs/releases). The
-[Package workflow](.github/workflows/package.yml) builds them when a release is published. To
+[Package workflow](.github/workflows/package.yml) builds them when a version tag is pushed, and
+publishes the release. To release, bump `version` in `Cargo.toml`, then push a matching tag:
+`git tag v0.1.4 && git push origin v0.1.4`. To
 build the app on a Mac yourself, run `scripts/bundle-macos.sh`; it writes
 `dist/HackDesk Preview.app`.
 
